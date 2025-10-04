@@ -1,0 +1,322 @@
+import { generateOrthogonalPath } from './utils/path.js';
+
+const GRID_SIZE = 40;
+const INITIAL_MONEY = 15000;
+const INITIAL_LIVES = 20;
+const CANVAS_WIDTH = 800;
+const CANVAS_HEIGHT = 600;
+const ENEMY_SPAWN_INTERVAL = 300;
+const MAX_ENEMIES_PER_WAVE = 70;
+const WAVE_INCREASE_RATE = 1.350;
+
+const DEFAULT_PATH_POINTS = [
+    { x: 0, y: 120 },
+    { x: 120, y: 120 },
+    { x: 120, y: 200 },
+    { x: 200, y: 200 },
+    { x: 200, y: 100 },
+    { x: 300, y: 100 },
+    { x: 300, y: 300 },
+    { x: 400, y: 300 },
+    { x: 400, y: 150 },
+    { x: 500, y: 150 },
+    { x: 500, y: 400 },
+    { x: 600, y: 400 },
+    { x: 600, y: 200 },
+    { x: 700, y: 200 },
+    { x: 700, y: 120 },
+    { x: 800, y: 120 }
+];
+
+export const CONFIG = {
+    GRID_SIZE,
+    INITIAL_MONEY,
+    INITIAL_LIVES,
+    CANVAS_WIDTH,
+    CANVAS_HEIGHT,
+    ENEMY_SPAWN_INTERVAL,
+    MAX_ENEMIES_PER_WAVE,
+    WAVE_INCREASE_RATE,
+    DEFAULT_PATH_POINTS,
+    generatePath: ({ random = Math.random } = {}) => generateOrthogonalPath({
+        width: CANVAS_WIDTH,
+        height: CANVAS_HEIGHT,
+        gridSize: GRID_SIZE,
+        random
+    }),
+
+    TOWER_TYPES: {
+        RAPID: {
+            id: 'rapid',
+            cost: 75,
+            range: 100,
+            damage: 4,
+            fireRate: 250,
+            color: '#2ecc71',
+            name: 'Rapid Fire',
+            description: 'Fast but weak shots',
+            maxCount: 800
+        },
+        BALANCED: {
+            id: 'balanced',
+            cost: 100,
+            range: 130,
+            damage: 12,
+            fireRate: 800,
+            color: '#3498db',
+            name: 'Balanced',
+            description: 'All-round performer',
+            maxCount: 600,
+            style: {
+                border: '2px solid #2980b9',
+                shadow: '0 0 10px rgba(52, 152, 219, 0.5)'
+            }
+        },
+        SNIPER: {
+            id: 'sniper',
+            cost: 175,
+            range: 250,
+            damage: 100,
+            fireRate: 2000,
+            color: '#e74c3c',
+            name: 'Sniper',
+            description: 'Long range, high damage',
+            maxCount: 1000
+        },
+        SPLASH: {
+            id: 'splash',
+            cost: 200,
+            range: 110,
+            damage: 20,
+            fireRate: 1200,
+            color: '#e67e22',
+            name: 'Splash Damage',
+            special: 'splash',
+            description: 'Area damage',
+            maxCount: 40
+        },
+        SLOW: {
+            id: 'slow',
+            cost: 150,
+            range: 140,
+            damage: 15,
+            fireRate: 1000,
+            color: '#9b59b6',
+            name: 'Slowing Tower',
+            special: 'slow',
+            description: 'Slows enemies',
+            maxCount: 400
+        },
+        FREEZE: {
+            id: 'freeze',
+            cost: 225,
+            range: 100,
+            damage: 5,
+            fireRate: 1500,
+            color: '#00ffff',
+            name: 'Freeze Ray',
+            special: 'freeze',
+            description: 'Temporarily freezes',
+            maxCount: 300,
+            style: {
+                border: '2px solid #00cccc',
+                shadow: '0 0 15px rgba(0, 255, 255, 0.6)'
+            }
+        },
+        TAX: {
+            id: 'tax',
+            cost: 175,
+            range: 130,
+            damage: 8,
+            fireRate: 1000,
+            color: '#8e44ad',
+            name: 'Tax Tower',
+            special: 'tax',
+            description: 'Drains over time',
+            maxCount: 400
+        },
+        SPREADSHOT: {
+            id: 'spreadshot',
+            cost: 250,
+            range: 200,
+            damage: 15,
+            fireRate: 1200,
+            color: '#f1c40f',
+            name: 'Spread Shot',
+            special: 'spread',
+            description: 'Hits multiple targets',
+            maxCount: 300
+        },
+        LASER: {
+            id: 'laser',
+            cost: 300,
+            range: 150,
+            damage: 2,
+            fireRate: 75,
+            color: '#ffffff',
+            name: 'Laser Beam',
+            special: 'laser',
+            description: 'Continuous damage',
+            maxCount: 300,
+            style: {
+                border: '2px solid #cccccc',
+                shadow: '0 0 20px rgba(255, 255, 255, 0.8)'
+            }
+        },
+        MONEY: {
+            id: 'money',
+            cost: 200,
+            range: 0,
+            damage: 0,
+            fireRate: 0,
+            color: '#ffd700',
+            name: 'Money Maker',
+            special: 'money',
+            description: 'Generates income',
+            maxCount: 120
+        }
+    },
+
+    ENEMY_TYPES: {
+        STANDARD: {
+            id: 'standard',
+            speed: 1,
+            health: 25,
+            value: 8,
+            color: '#e74c3c',
+            size: 10,
+            description: 'Standard Baddie',
+            minWave: 1,
+            style: {
+                border: '2px solid #c0392b',
+                shadow: '0 0 8px rgba(231, 76, 60, 0.6)'
+            }
+        },
+        FAST: {
+            id: 'fast',
+            speed: 4,
+            health: 15,
+            value: 12,
+            color: '#f1c40f',
+            size: 8,
+            description: 'Fast Runner',
+            minWave: 2,
+            special: 'fast'
+        },
+        SLOW_TANK: {
+            id: 'slow_tank',
+            speed: 0.4,
+            health: 150,
+            value: 25,
+            color: '#34495e',
+            size: 15,
+            description: 'Heavy Tank',
+            minWave: 3
+        },
+        SHIELDED: {
+            id: 'shielded',
+            speed: 0.8,
+            health: 40,
+            shield: 200,
+            value: 20,
+            color: '#368588',
+            size: 12,
+            description: 'Shielded Unit',
+            minWave: 4,
+            special: 'shield'
+        },
+        REGENERATOR: {
+            id: 'regenerator',
+            speed: 0.9,
+            health: 45,
+            value: 30,
+            color: '#ff69b4',
+            size: 10,
+            description: 'Self-Healer',
+            minWave: 3,
+            special: 'regenerate'
+        },
+        INVISIBLE: {
+            id: 'invisible',
+            speed: 1.2,
+            health: 30,
+            value: 35,
+            color: '#ffffff',
+            size: 10,
+            description: 'Stealth Unit',
+            minWave: 4,
+            special: 'invisible'
+        },
+        HEALER: {
+            id: 'healer',
+            speed: 0.6,
+            health: 60,
+            value: 40,
+            color: '#00ff00',
+            size: 12,
+            description: 'Squad Medic',
+            minWave: 5,
+            special: 'heal'
+        },
+        STUNNER: {
+            id: 'stunner',
+            speed: 1.1,
+            health: 50,
+            value: 45,
+            color: '#9b59b6',
+            size: 10,
+            description: 'Tower Disruptor',
+            minWave: 5,
+            special: 'stun'
+        },
+        SPLITTER: {
+            id: 'splitter',
+            speed: 0.8,
+            health: 45,
+            value: 50,
+            color: '#2ecc71',
+            size: 10,
+            description: 'Splitting Unit',
+            minWave: 6,
+            special: 'split'
+        },
+        DESTROYER: {
+            id: 'destroyer',
+            speed: 0.4,
+            health: 800,
+            value: 100,
+            color: '#4a0404',
+            size: 20,
+            description: 'Tower Destroyer',
+            minWave: 3,
+            special: 'destroy',
+            style: {
+                border: '3px solid #ff0000',
+                shadow: '0 0 15px rgba(255, 0, 0, 0.8)'
+            },
+            projectileSpeed: 4,
+            fireRate: 300,
+            explosionRadius: 150,
+            maxPerWave: 30,
+            spawnProbability: 0.10
+        },
+        BOMBER: {
+            id: 'bomber',
+            speed: 0.3,
+            health: 800,
+            value: 200,
+            color: '#ff6b6b',
+            size: 25,
+            description: 'Explosive Unit',
+            minWave: 10,
+            special: 'explode',
+            explosionRadius: 150,
+            style: {
+                border: '3px solid #000000',
+                shadow: '0 0 15px rgba(231, 76, 60, 0.6)'
+            },
+            projectileSpeed: 2.5,
+            baseFireRate: 2500
+        }
+    }
+};

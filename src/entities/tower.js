@@ -1,0 +1,192 @@
+import { CONFIG } from '../config.js';
+import { Logger } from '../core/logger.js';
+import { Projectile } from './projectile.js';
+import { getGame } from '../state/global-game.js';
+
+const MONEY_INTERVAL = 5000;
+const SPREADSHOT_TARGETS = 3;
+const SPLASH_VIS_DURATION = 200;
+const LASER_BEAM_COLOR = '#ffffff';
+
+export class Tower {
+  constructor(x, y, type) {
+    const config = CONFIG.TOWER_TYPES[type.toUpperCase()];
+    if (!config) {
+      Logger.error(`Invalid tower type: ${type}`);
+      throw new Error(`Invalid tower type: ${type}`);
+    }
+
+    Object.assign(this, config);
+    this.x = x;
+    this.y = y;
+    this.lastShot = -Infinity;
+    this.lastGenerated = 0;
+    this.target = null;
+    this.currentTargets = null;
+    Logger.debug(`Created ${this.name} at (${x}, ${y})`);
+  }
+
+  update(game, enemies, projectiles) {
+    const context = game || getGame();
+    if (!context) return;
+    const currentTime = context.time;
+
+    if (this.special === 'money') {
+      if (!this.lastGenerated || currentTime - this.lastGenerated >= MONEY_INTERVAL) {
+        context.money += 20;
+        this.lastGenerated = currentTime;
+        Logger.debug('Money Tower generated $20');
+      }
+      return;
+    }
+
+    if (this.fireRate > 0 && currentTime - this.lastShot < this.fireRate) {
+      return;
+    }
+
+    const targets = this.findTargets(enemies || []);
+    if (targets.length === 0) return;
+
+    this.attack(context, targets, projectiles || context.projectiles);
+    this.lastShot = currentTime;
+  }
+
+  findTargets(enemies) {
+    if (!enemies.length) return [];
+
+    if (this.special === 'spread') {
+      return enemies
+        .filter((enemy) => Math.hypot(enemy.x - this.x, enemy.y - this.y) <= this.range)
+        .slice(0, SPREADSHOT_TARGETS);
+    }
+
+    const target = enemies.find((enemy) => Math.hypot(enemy.x - this.x, enemy.y - this.y) <= this.range);
+    return target ? [target] : [];
+  }
+
+  attack(game, targets, projectiles) {
+    if (!targets.length) return;
+
+    switch (this.special) {
+      case 'slow':
+        targets.forEach((target) => {
+          target.slowEffect = 0.65;
+          target.slowDuration = 2000;
+        });
+        Logger.debug('Slow Tower applied slow effect');
+        break;
+      case 'freeze':
+        targets.forEach((target) => {
+          target.freezeDuration = 2000;
+        });
+        Logger.debug('Freeze Tower froze enemies');
+        break;
+      case 'poison':
+      case 'tax':
+        targets.forEach((target) => {
+          target.taxDamage = this.damage || 2;
+          target.taxDuration = 5000;
+        });
+        Logger.debug('Poison Tower applied poison effect');
+        break;
+      case 'splash':
+        this.target = targets[0];
+        {
+          const projectile = new Projectile(this.x, this.y, targets[0], this.damage, 'splash');
+          projectile.speed *= game.projectileSpeedMultiplier || 1;
+          projectiles.push(projectile);
+        }
+        Logger.debug('Splash Tower fired');
+        break;
+      case 'spread':
+        this.currentTargets = targets;
+        targets.forEach((target) => {
+          const projectile = new Projectile(this.x, this.y, target, this.damage);
+          projectile.speed *= game.projectileSpeedMultiplier || 1;
+          projectiles.push(projectile);
+        });
+        Logger.debug('Spreadshot Tower fired at multiple targets');
+        break;
+      case 'laser':
+        this.target = targets[0];
+        targets.forEach((target) => {
+          target.health -= this.damage;
+        });
+        Logger.debug('Laser Tower dealing continuous damage');
+        break;
+      default:
+        {
+          const projectile = new Projectile(this.x, this.y, targets[0], this.damage);
+          projectile.speed *= game.projectileSpeedMultiplier || 1;
+          projectiles.push(projectile);
+        }
+        Logger.debug('Tower fired at enemy');
+        break;
+    }
+  }
+
+  draw(ctx, game) {
+    const context = game || getGame();
+    if (!ctx) return;
+
+    if (this.style?.shadow) {
+      ctx.shadowColor = this.style.shadow.split('rgba')[1]?.slice(0, -1) ?? 'transparent';
+      ctx.shadowBlur = parseInt(this.style.shadow.match(/\d+/)?.[0] ?? '0', 10);
+    }
+
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 15, 0, Math.PI * 2);
+    ctx.fillStyle = this.color;
+    ctx.fill();
+
+    if (this.style?.border) {
+      const [borderWidth, , borderColor] = this.style.border.split(' ');
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = parseInt(borderWidth, 10) || 1;
+      ctx.stroke();
+    }
+
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1;
+
+    if (context?.selectedTower && context.selectedTower === this.id) {
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.range, 0, Math.PI * 2);
+      ctx.strokeStyle = `${this.color}88`;
+      ctx.stroke();
+    }
+
+    const timeSinceLastShot = context ? context.time - this.lastShot : 0;
+    if (this.special === 'laser' && this.target && this.target.health > 0) {
+      ctx.beginPath();
+      ctx.moveTo(this.x, this.y);
+      ctx.lineTo(this.target.x, this.target.y);
+      ctx.strokeStyle = LASER_BEAM_COLOR;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.shadowColor = LASER_BEAM_COLOR;
+      ctx.shadowBlur = 10;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 1;
+    } else if (this.special === 'splash' && this.target && timeSinceLastShot <= SPLASH_VIS_DURATION) {
+      ctx.beginPath();
+      ctx.arc(this.target.x, this.target.y, 30, 0, Math.PI * 2);
+      ctx.fillStyle = `${this.color}44`;
+      ctx.fill();
+      ctx.strokeStyle = this.color;
+      ctx.stroke();
+    } else if (this.special === 'spread' && this.currentTargets && timeSinceLastShot <= SPLASH_VIS_DURATION) {
+      ctx.beginPath();
+      this.currentTargets.forEach((target) => {
+        ctx.moveTo(this.x, this.y);
+        ctx.lineTo(target.x, target.y);
+      });
+      ctx.strokeStyle = `${this.color}88`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+  }
+}

@@ -22,19 +22,24 @@ const buildDom = () => {
                 </div>
                 <canvas id="gameCanvas" width="800" height="600"></canvas>
                 <div class="powerups-container">
-                    <button id="boostRate" class="powerup-button">
+                    <button id="boostRate" class="powerup-button" data-type="rate">
                         Rate +10%
                         <div class="powerup-cost">$475</div>
                         <div class="powerup-count">0/10</div>
                     </button>
-                    <button id="boostRange" class="powerup-button">
+                    <button id="boostRange" class="powerup-button" data-type="range">
                         Range +10%
                         <div class="powerup-cost">$525</div>
                         <div class="powerup-count">0/10</div>
                     </button>
-                    <button id="boostPower" class="powerup-button">
+                    <button id="boostPower" class="powerup-button" data-type="power">
                         Power +10%
                         <div class="powerup-cost">$500</div>
+                        <div class="powerup-count">0/10</div>
+                    </button>
+                    <button id="boostVelocity" class="powerup-button" data-type="velocity">
+                        Velocity +10%
+                        <div class="powerup-cost">$450</div>
                         <div class="powerup-count">0/10</div>
                     </button>
                 </div>
@@ -55,7 +60,7 @@ afterEach(() => {
 describe('Enemy scaling', () => {
     it('increases stats with wave number', () => {
         setGame({ wave: 3, deltaTime: 16, speedMultiplier: 1, enemies: [] });
-        const enemy = new Enemy('standard', CONFIG.PATH_POINTS);
+        const enemy = new Enemy('standard', CONFIG.DEFAULT_PATH_POINTS);
         const base = CONFIG.ENEMY_TYPES.STANDARD;
         const multiplier = Math.pow(CONFIG.WAVE_INCREASE_RATE, 2);
 
@@ -88,13 +93,24 @@ describe('GameState placement helpers', () => {
 
     it('rejects placements directly on the path', () => {
         const game = createGame({ documentRef: document });
-        const firstPoint = CONFIG.PATH_POINTS[0];
+        const firstPoint = game.path[0];
         expect(game.isValidTowerPosition(firstPoint.x, firstPoint.y)).toBe(false);
     });
 
     it('allows placements away from the path', () => {
         const game = createGame({ documentRef: document });
-        expect(game.isValidTowerPosition(200, 50)).toBe(true);
+        let openSpot = null;
+        for (let x = CONFIG.GRID_SIZE; x < CONFIG.CANVAS_WIDTH; x += CONFIG.GRID_SIZE) {
+            for (let y = CONFIG.GRID_SIZE; y < CONFIG.CANVAS_HEIGHT; y += CONFIG.GRID_SIZE) {
+                if (game.isValidTowerPosition(x, y)) {
+                    openSpot = { x, y };
+                    break;
+                }
+            }
+            if (openSpot) break;
+        }
+        expect(openSpot).not.toBeNull();
+        expect(game.isValidTowerPosition(openSpot.x, openSpot.y)).toBe(true);
     });
 });
 
