@@ -1,5 +1,5 @@
 // Logging utility
-const Logger = {
+export const Logger = {
     DEBUG: 0,
     INFO: 1,
     WARN: 2,
@@ -21,7 +21,7 @@ const Logger = {
 };
 
 // Game constants and configurations
-const CONFIG = {
+export const CONFIG = {
     GRID_SIZE: 40,
     INITIAL_MONEY: 15000,
     INITIAL_LIVES: 20,
@@ -31,7 +31,7 @@ const CONFIG = {
     MAX_ENEMIES_PER_WAVE: 70,
     WAVE_INCREASE_RATE: 1.350, // Enemies get 10% stronger each wave
 
-PATH_POINTS: [
+    PATH_POINTS: [
     { x: 0, y: 120 },     // Start
     { x: 120, y: 120 },
     { x: 120, y: 200 },
@@ -329,7 +329,13 @@ PATH_POINTS: [
     }
 };
 
-class Tower {
+export let game = null;
+
+export const setGame = (instance) => {
+    game = instance;
+};
+
+export class Tower {
     constructor(x, y, type) {
         const config = CONFIG.TOWER_TYPES[type.toUpperCase()];
         if (!config) {
@@ -509,7 +515,7 @@ class Tower {
     }
 }
 
-class Enemy {
+export class Enemy {
     constructor(type, path) {
         const config = CONFIG.ENEMY_TYPES[type.toUpperCase()];
         if (!config) {
@@ -637,7 +643,7 @@ class Enemy {
     }
 }
 
-class Projectile {
+export class Projectile {
     constructor(x, y, target, damage, type = 'standard') {
         this.x = x;
         this.y = y;
@@ -696,10 +702,14 @@ Enemy.prototype.takeDamage = function (damage) {
     this.health -= damage;
 };
 
-class GameState {
-    constructor() {
-        this.canvas = document.getElementById('gameCanvas');
-        this.ctx = this.canvas.getContext('2d');
+export class GameState {
+    constructor({ documentRef = (typeof document !== 'undefined' ? document : null), canvas, context } = {}) {
+        this.document = documentRef;
+        this.canvas = canvas || this.document?.getElementById('gameCanvas');
+        if (!this.canvas) {
+            throw new Error('Game canvas not found. Ensure the DOM is ready or provide a canvas element.');
+        }
+        this.ctx = context || this.canvas.getContext('2d');
         this.money = CONFIG.INITIAL_MONEY;
         this.flashEffects = []; // Track tower destruction animations
         this.destroyerProjectiles = []; // Initialize destroyer projectiles array
@@ -734,11 +744,13 @@ class GameState {
         this.initializePowerups();
         
         // Initialize speed control
-        const speedControl = document.getElementById('gameSpeed');
-        speedControl.addEventListener('change', (e) => {
-            this.speedMultiplier = parseFloat(e.target.value);
-            Logger.info(`Game speed set to ${this.speedMultiplier}x`);
-        });
+        const speedControl = this.document?.getElementById('gameSpeed');
+        if (speedControl) {
+            speedControl.addEventListener('change', (e) => {
+                this.speedMultiplier = parseFloat(e.target.value);
+                Logger.info(`Game speed set to ${this.speedMultiplier}x`);
+            });
+        }
         
         Logger.info('Game state initialized');
 
@@ -794,7 +806,7 @@ class GameState {
     initializePowerups() {
         // Setup powerup button handlers
         ['Rate', 'Range', 'Power'].forEach(type => {
-            const btn = document.getElementById(`boost${type}`);
+            const btn = this.document?.getElementById(`boost${type}`);
             if (btn) {
                 btn.onclick = () => this.purchasePowerup(type.toLowerCase());
             }
@@ -827,7 +839,7 @@ class GameState {
             
             // Update UI
             const buttonId = `boost${type.charAt(0).toUpperCase() + type.slice(1)}`;
-            const countElement = document.querySelector(`#${buttonId} .powerup-count`);
+            const countElement = this.document?.querySelector(`#${buttonId} .powerup-count`);
             if (countElement) {
                 countElement.textContent = `${powerup.count}/1000`;
             }
@@ -837,8 +849,14 @@ class GameState {
     }
 
     initializeTowerSelection() {
-        const towerSelection = document.getElementById('towerSelection');
-        const enemyLegend = document.querySelector('.legend-grid');
+        if (!this.document) {
+            return;
+        }
+        const towerSelection = this.document.getElementById('towerSelection');
+        const enemyLegend = this.document.querySelector('.legend-grid');
+        if (!towerSelection || !enemyLegend) {
+            return;
+        }
         
         // Initialize tower counts
         Object.keys(CONFIG.TOWER_TYPES).forEach(type => {
@@ -853,28 +871,28 @@ class GameState {
         Object.entries(CONFIG.TOWER_TYPES)
             .sort((a, b) => a[1].cost - b[1].cost)
             .forEach(([key, tower]) => {
-            const button = document.createElement('button');
+            const button = this.document.createElement('button');
             
             // Add special class based on tower type
             if (tower.special) {
                 button.classList.add(`tower-${tower.special}`);
             }
             
-            const colorDiv = document.createElement('div');
+            const colorDiv = this.document.createElement('div');
             colorDiv.className = 'tower-color';
             colorDiv.style.backgroundColor = tower.color;
             
-            const nameDiv = document.createElement('div');
+            const nameDiv = this.document.createElement('div');
             nameDiv.className = 'tower-name';
             nameDiv.textContent = tower.name;
             
-            const costDiv = document.createElement('div');
+            const costDiv = this.document.createElement('div');
             costDiv.className = 'tower-cost';
             costDiv.textContent = `$${tower.cost}`;
 
             // Add special effect indicator if tower has special ability
             if (tower.special) {
-                const specialDiv = document.createElement('div');
+                const specialDiv = this.document.createElement('div');
                 specialDiv.className = 'tower-special';
                 specialDiv.textContent = `⚡ ${tower.special}`;
                 button.appendChild(specialDiv);
@@ -885,7 +903,7 @@ class GameState {
             button.appendChild(costDiv);
             // Add tower count if there's a limit
             if (tower.maxCount) {
-                const countDiv = document.createElement('div');
+                const countDiv = this.document.createElement('div');
                 countDiv.className = 'tower-count';
                 countDiv.textContent = `${this.towerCounts[tower.id] || 0}/${tower.maxCount}`;
                 button.appendChild(countDiv);
@@ -898,14 +916,14 @@ class GameState {
 
         // Initialize enemy legend
         Object.entries(CONFIG.ENEMY_TYPES).forEach(([key, enemy]) => {
-            const enemyDiv = document.createElement('div');
+            const enemyDiv = this.document.createElement('div');
             enemyDiv.className = 'enemy-type';
             
-            const colorDiv = document.createElement('div');
+            const colorDiv = this.document.createElement('div');
             colorDiv.className = 'enemy-color';
             colorDiv.style.backgroundColor = enemy.color;
             
-            const infoDiv = document.createElement('div');
+            const infoDiv = this.document.createElement('div');
             infoDiv.className = 'enemy-info';
             infoDiv.textContent = `${enemy.description}`;
             
@@ -1248,13 +1266,22 @@ class GameState {
     }
 
     updateUI() {
-        document.getElementById('money').textContent = Math.floor(this.money);
-        document.getElementById('lives').textContent = this.lives;
-        document.getElementById('wave').textContent = this.wave;
+        const moneyEl = this.document?.getElementById('money');
+        if (moneyEl) {
+            moneyEl.textContent = Math.floor(this.money);
+        }
+        const livesEl = this.document?.getElementById('lives');
+        if (livesEl) {
+            livesEl.textContent = this.lives;
+        }
+        const waveEl = this.document?.getElementById('wave');
+        if (waveEl) {
+            waveEl.textContent = this.wave;
+        }
         
         // Update tower counts
         Object.keys(CONFIG.TOWER_TYPES).forEach(type => {
-            const countElement = document.querySelector(`#towerSelection button:nth-child(${Object.keys(CONFIG.TOWER_TYPES).indexOf(type) + 1}) .tower-count`);
+            const countElement = this.document?.querySelector(`#towerSelection button:nth-child(${Object.keys(CONFIG.TOWER_TYPES).indexOf(type) + 1}) .tower-count`);
             if (countElement) {
                 const towerType = type.toLowerCase();
                 const maxCount = CONFIG.TOWER_TYPES[type].maxCount;
@@ -1288,20 +1315,24 @@ class GameState {
     }
 }
 
-// Initialize game
-const game = new GameState();
+export const createGame = (options = {}) => {
+    const state = new GameState(options);
+    setGame(state);
+    return state;
+};
 
-// Main game loop
-function gameLoop() {
-    game.update();
-    game.draw();
-    if (!game.gameOver) {
-        requestAnimationFrame(gameLoop);
-    }
-}
+export const runGameLoop = (state, frameRequester) => {
+    const requestFrame = frameRequester || (typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame
+        : (fn) => setTimeout(fn, 16));
 
-// Start the game
-document.addEventListener('DOMContentLoaded', () => {
-    Logger.info('Starting game...');
-    gameLoop();
-});
+    const step = () => {
+        state.update();
+        state.draw();
+        if (!state.gameOver) {
+            requestFrame(step);
+        }
+    };
+
+    step();
+};

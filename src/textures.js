@@ -1,5 +1,5 @@
 // Texture patterns for game elements
-const TEXTURES = {
+export const TEXTURES = {
     // Path textures - simple hash patterns
     PATH_PATTERNS: [
         'repeating-linear-gradient(45deg, #95a5a6 0px, #95a5a6 2px, #7f8c8d 2px, #7f8c8d 4px)',
