@@ -24,6 +24,16 @@ The entry point remains `index.html`, which bootstraps `src/main.js`. The game s
 - `tests/` contains Vitest specs that document expected behaviour while you refactor
 - `example.html` and `feedback.html` are legacy sandbox pages; they remain for reference but aren’t wired into the new build pipeline
 
+## Versus Controls
+- Player 1 (towers) uses the mouse-driven UI as before; the power-up ribbon at the bottom still buys rate/range/power/velocity upgrades
+- Player 2 (enemy commander) uses the keyboard:
+  * Number row `1–0` purchases enemies (e.g. `1` standard, `8` stunner, `0` destroyer) and queues them for spawning
+  * `B` buys a bomber; `Space` spends for an auto wave burst when the cooldown expires
+  * Upgrades: `Q` for speed and `W` for health—each press stacks and nudges unit costs upward
+- Enemy budget grows organically each wave and whenever a unit reaches the exit; unused funds carry over, so saving toward a bomber is viable
+- Heavy units unlock as waves advance and respect per-wave caps (max 100 sends per wave, 60 s timer), preventing early destroyer spam while still rewarding late-round savings
+- Tower player now receives a bounty at the end of each wave for holding out, helping them keep pace with the escalating assault
+
 ## Development Tips
 - Adjust logging verbosity by setting `Logger.level` (exported from `src/core/logger.js`)
 - When adding new towers or enemies, update the relevant `CONFIG` sections and extend the Vitest coverage to lock expected behaviour

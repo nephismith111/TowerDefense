@@ -183,10 +183,13 @@ export const CONFIG = {
             speed: 1,
             health: 25,
             value: 8,
+            cost: 20,
             color: '#e74c3c',
             size: 10,
             description: 'Standard Baddie',
             minWave: 1,
+            maxPerWaveBase: 15,
+            maxPerWaveGrowth: 1.2,
             style: {
                 border: '2px solid #c0392b',
                 shadow: '0 0 8px rgba(231, 76, 60, 0.6)'
@@ -197,10 +200,13 @@ export const CONFIG = {
             speed: 4,
             health: 15,
             value: 12,
+            cost: 30,
             color: '#f1c40f',
             size: 8,
             description: 'Fast Runner',
             minWave: 2,
+            maxPerWaveBase: 12,
+            maxPerWaveGrowth: 1.18,
             special: 'fast'
         },
         SLOW_TANK: {
@@ -208,10 +214,13 @@ export const CONFIG = {
             speed: 0.4,
             health: 150,
             value: 25,
+            cost: 60,
             color: '#34495e',
             size: 15,
             description: 'Heavy Tank',
-            minWave: 3
+            minWave: 3,
+            maxPerWaveBase: 6,
+            maxPerWaveGrowth: 1.15
         },
         SHIELDED: {
             id: 'shielded',
@@ -219,10 +228,13 @@ export const CONFIG = {
             health: 40,
             shield: 200,
             value: 20,
+            cost: 75,
             color: '#368588',
             size: 12,
             description: 'Shielded Unit',
-            minWave: 4,
+            minWave: 3,
+            maxPerWaveBase: 5,
+            maxPerWaveGrowth: 1.14,
             special: 'shield'
         },
         REGENERATOR: {
@@ -230,10 +242,13 @@ export const CONFIG = {
             speed: 0.9,
             health: 45,
             value: 30,
+            cost: 85,
             color: '#ff69b4',
             size: 10,
             description: 'Self-Healer',
-            minWave: 3,
+            minWave: 4,
+            maxPerWaveBase: 4,
+            maxPerWaveGrowth: 1.15,
             special: 'regenerate'
         },
         INVISIBLE: {
@@ -241,10 +256,13 @@ export const CONFIG = {
             speed: 1.2,
             health: 30,
             value: 35,
+            cost: 90,
             color: '#ffffff',
             size: 10,
             description: 'Stealth Unit',
             minWave: 4,
+            maxPerWaveBase: 4,
+            maxPerWaveGrowth: 1.15,
             special: 'invisible'
         },
         HEALER: {
@@ -252,10 +270,13 @@ export const CONFIG = {
             speed: 0.6,
             health: 60,
             value: 40,
+            cost: 110,
             color: '#00ff00',
             size: 12,
             description: 'Squad Medic',
-            minWave: 5,
+            minWave: 4,
+            maxPerWaveBase: 3,
+            maxPerWaveGrowth: 1.12,
             special: 'heal'
         },
         STUNNER: {
@@ -263,10 +284,13 @@ export const CONFIG = {
             speed: 1.1,
             health: 50,
             value: 45,
+            cost: 120,
             color: '#9b59b6',
             size: 10,
             description: 'Tower Disruptor',
             minWave: 5,
+            maxPerWaveBase: 3,
+            maxPerWaveGrowth: 1.12,
             special: 'stun'
         },
         SPLITTER: {
@@ -274,10 +298,13 @@ export const CONFIG = {
             speed: 0.8,
             health: 45,
             value: 50,
+            cost: 135,
             color: '#2ecc71',
             size: 10,
             description: 'Splitting Unit',
-            minWave: 6,
+            minWave: 5,
+            maxPerWaveBase: 2,
+            maxPerWaveGrowth: 1.15,
             special: 'split'
         },
         DESTROYER: {
@@ -285,10 +312,13 @@ export const CONFIG = {
             speed: 0.4,
             health: 800,
             value: 100,
+            cost: 260,
             color: '#4a0404',
             size: 20,
             description: 'Tower Destroyer',
-            minWave: 3,
+            minWave: 5,
+            maxPerWaveBase: 1,
+            maxPerWaveGrowth: 1.2,
             special: 'destroy',
             style: {
                 border: '3px solid #ff0000',
@@ -305,10 +335,13 @@ export const CONFIG = {
             speed: 0.3,
             health: 800,
             value: 200,
+            cost: 320,
             color: '#ff6b6b',
             size: 25,
             description: 'Explosive Unit',
-            minWave: 10,
+            minWave: 7,
+            maxPerWaveBase: 1,
+            maxPerWaveGrowth: 1.18,
             special: 'explode',
             explosionRadius: 150,
             style: {

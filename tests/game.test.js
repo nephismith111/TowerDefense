@@ -25,22 +25,22 @@ const buildDom = () => {
                     <button id="boostRate" class="powerup-button" data-type="rate">
                         Rate +10%
                         <div class="powerup-cost">$475</div>
-                        <div class="powerup-count">0/10</div>
+                        <div class="powerup-count">0</div>
                     </button>
                     <button id="boostRange" class="powerup-button" data-type="range">
                         Range +10%
                         <div class="powerup-cost">$525</div>
-                        <div class="powerup-count">0/10</div>
+                        <div class="powerup-count">0</div>
                     </button>
                     <button id="boostPower" class="powerup-button" data-type="power">
                         Power +10%
                         <div class="powerup-cost">$500</div>
-                        <div class="powerup-count">0/10</div>
+                        <div class="powerup-count">0</div>
                     </button>
                     <button id="boostVelocity" class="powerup-button" data-type="velocity">
                         Velocity +10%
                         <div class="powerup-cost">$450</div>
-                        <div class="powerup-count">0/10</div>
+                        <div class="powerup-count">0</div>
                     </button>
                 </div>
                 <div class="side-panel">
@@ -48,6 +48,18 @@ const buildDom = () => {
                     <div id="towerSelection" class="tower-grid"></div>
                 </div>
             </div>
+        </div>
+        <div class="test-enemy-overlay">
+            <span id="enemyBudget"></span>
+            <span id="enemyQueueCount"></span>
+            <span id="enemyQueueLimit"></span>
+            <span id="enemyQueueLength"></span>
+            <span id="enemyWaveTimer"></span>
+            <span id="enemyAutoWaveStatus"></span>
+            <div id="enemyKeyList"></div>
+            <div id="enemyUpgradeList"></div>
+            <span id="enemyAutoWaveKey"></span>
+            <span id="enemyAutoWaveCost"></span>
         </div>
     `;
 };
@@ -126,5 +138,58 @@ describe('Tower targeting', () => {
 
         const targets = tower.findTargets(enemies);
         expect(targets).toHaveLength(3);
+    });
+});
+
+describe('Enemy multiplayer controls', () => {
+    beforeEach(() => {
+        buildDom();
+    });
+
+    it('spends budget when queueing enemies', () => {
+        const game = createGame({ documentRef: document });
+        game.enemyBudget = 1000;
+        const initialBudget = game.enemyBudget;
+        const success = game.enqueueEnemyByType('STANDARD');
+        expect(success).toBe(true);
+        expect(game.enemyQueue.length).toBe(1);
+        expect(game.enemyBudget).toBeLessThan(initialBudget);
+    });
+
+    it('applies speed upgrade and increases modifier', () => {
+        const game = createGame({ documentRef: document });
+        game.enemyBudget = 1000;
+        const success = game.applyEnemyUpgrade('speed');
+        expect(success).toBe(true);
+        expect(game.enemyModifiers.speed).toBeGreaterThan(1);
+    });
+
+    it('deploys queued enemies before random selection', () => {
+        const game = createGame({ documentRef: document });
+        game.enemyBudget = 1000;
+        game.wave = 4;
+        game.enqueueEnemyByType('FAST');
+        const spawnedBefore = game.enemies.length;
+        game.spawnEnemy();
+        expect(game.enemies.length).toBe(spawnedBefore + 1);
+        expect(game.enemyQueue.length).toBe(0);
+        expect(game.enemies[spawnedBefore].id).toBe('fast');
+    });
+});
+
+describe('Enemy abilities', () => {
+    beforeEach(() => {
+        buildDom();
+    });
+
+    it('stunner applies stun to towers within radius', () => {
+        const game = createGame({ documentRef: document });
+        const tower = new Tower(0, 0, 'rapid');
+        game.towers.push(tower);
+        const stunner = new Enemy('stunner', CONFIG.DEFAULT_PATH_POINTS, game);
+        stunner.x = 0;
+        stunner.y = 0;
+        stunner.update(game);
+        expect(tower.stunnedUntil).toBeGreaterThan(game.time);
     });
 });

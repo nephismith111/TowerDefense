@@ -2,6 +2,7 @@ import { CONFIG } from '../config.js';
 import { Logger } from '../core/logger.js';
 import { Projectile } from './projectile.js';
 import { getGame } from '../state/global-game.js';
+import { createStripedPattern, adjustColor } from '../utils/graphics.js';
 
 const MONEY_INTERVAL = 5000;
 const SPREADSHOT_TARGETS = 3;
@@ -23,6 +24,8 @@ export class Tower {
     this.lastGenerated = 0;
     this.target = null;
     this.currentTargets = null;
+    this.pattern = null;
+    this.stunnedUntil = 0;
     Logger.debug(`Created ${this.name} at (${x}, ${y})`);
   }
 
@@ -30,6 +33,10 @@ export class Tower {
     const context = game || getGame();
     if (!context) return;
     const currentTime = context.time;
+
+    if (currentTime < this.stunnedUntil) {
+      return;
+    }
 
     if (this.special === 'money') {
       if (!this.lastGenerated || currentTime - this.lastGenerated >= MONEY_INTERVAL) {
@@ -129,14 +136,19 @@ export class Tower {
     const context = game || getGame();
     if (!ctx) return;
 
+    if (!this.pattern) {
+      const accent = adjustColor(this.color, 0.2);
+      this.pattern = createStripedPattern(ctx, this.color, accent);
+    }
+
     if (this.style?.shadow) {
       ctx.shadowColor = this.style.shadow.split('rgba')[1]?.slice(0, -1) ?? 'transparent';
       ctx.shadowBlur = parseInt(this.style.shadow.match(/\d+/)?.[0] ?? '0', 10);
     }
 
     ctx.beginPath();
+    ctx.fillStyle = this.pattern || this.color;
     ctx.arc(this.x, this.y, 15, 0, Math.PI * 2);
-    ctx.fillStyle = this.color;
     ctx.fill();
 
     if (this.style?.border) {
@@ -158,6 +170,16 @@ export class Tower {
     }
 
     const timeSinceLastShot = context ? context.time - this.lastShot : 0;
+    if (context && context.time < this.stunnedUntil) {
+      ctx.save();
+      ctx.globalAlpha = 0.4;
+      ctx.fillStyle = '#f39c12';
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
     if (this.special === 'laser' && this.target && this.target.health > 0) {
       ctx.beginPath();
       ctx.moveTo(this.x, this.y);

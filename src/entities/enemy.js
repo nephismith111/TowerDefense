@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
 import { Logger } from '../core/logger.js';
 import { getGame } from '../state/global-game.js';
+import { createStripedPattern, adjustColor } from '../utils/graphics.js';
 
 const HEAL_RADIUS = 50;
 
@@ -34,6 +35,19 @@ export class Enemy {
     if (this.special === 'shield') {
       this.shield = config.shield;
     }
+
+    const modifiers = game?.enemyModifiers || {};
+    if (modifiers.health && modifiers.health !== 1) {
+      this.maxHealth *= modifiers.health;
+      this.health = this.maxHealth;
+    }
+    if (modifiers.speed && modifiers.speed !== 1) {
+      this.speed *= modifiers.speed;
+      this.currentSpeed = this.speed;
+    }
+
+    this.pattern = null;
+    this.lastStunTick = -Infinity;
 
     Logger.debug(`Spawned ${this.description} enemy`);
   }
@@ -86,6 +100,18 @@ export class Enemy {
       });
     }
 
+    if (this.special === 'stun') {
+      if (context.time - this.lastStunTick >= 1000) {
+        (context.towers || []).forEach((tower) => {
+          const dist = Math.hypot(tower.x - this.x, tower.y - this.y);
+          if (dist <= HEAL_RADIUS) {
+            tower.stunnedUntil = Math.max(tower.stunnedUntil, context.time + 1500);
+          }
+        });
+        this.lastStunTick = context.time;
+      }
+    }
+
     if (this.pathIndex >= this.path.length - 1) {
       return true;
     }
@@ -113,6 +139,10 @@ export class Enemy {
       return;
     }
 
+    if (!this.pattern) {
+      this.pattern = createStripedPattern(ctx, this.color, adjustColor(this.color, -0.2));
+    }
+
     if (this.style?.shadow) {
       ctx.shadowColor = this.style.shadow.split('rgba')[1].slice(0, -1);
       ctx.shadowBlur = parseInt(this.style.shadow.match(/\d+/)[0], 10);
@@ -120,7 +150,7 @@ export class Enemy {
 
     ctx.beginPath();
     ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-    ctx.fillStyle = this.color;
+    ctx.fillStyle = this.pattern || this.color;
     ctx.fill();
 
     if (this.style?.border) {
@@ -144,6 +174,19 @@ export class Enemy {
       ctx.arc(this.x, this.y, this.size + 3, 0, Math.PI * 2);
       ctx.stroke();
       ctx.lineWidth = 1;
+    }
+
+    if (this.special === 'heal') {
+      ctx.save();
+      const radius = HEAL_RADIUS;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, radius, 0, Math.PI * 2);
+      const gradient = ctx.createRadialGradient(this.x, this.y, radius * 0.2, this.x, this.y, radius);
+      gradient.addColorStop(0, 'rgba(0, 255, 120, 0.25)');
+      gradient.addColorStop(1, 'rgba(0, 255, 120, 0)');
+      ctx.fillStyle = gradient;
+      ctx.fill();
+      ctx.restore();
     }
   }
 
