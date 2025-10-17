@@ -167,11 +167,13 @@ export class GameState {
         const item = this.document.createElement('div');
         item.className = 'key-card';
         item.dataset.upgradeId = id;
+        const firstCost = details.costs?.[0];
+        const formattedCost = Number.isFinite(firstCost) ? `$${firstCost}` : 'Max';
         item.innerHTML = `
           <span class="keycap">${details.key.toUpperCase()}</span>
           <div class="key-meta">
             <span class="key-label">${details.label}</span>
-            <span class="key-cost" data-role="cost">$${details.cost}</span>
+            <span class="key-cost" data-role="cost">${formattedCost}</span>
             <span class="key-level" data-role="level">Lvl 0</span>
           </div>`;
         upgradeList.appendChild(item);
@@ -723,8 +725,8 @@ export class GameState {
         const level = this.enemyUpgrades[id] || 0;
         if (levelSpan) levelSpan.textContent = `Lvl ${level}`;
         if (costSpan) {
-          const nextCost = Math.ceil(details.cost * Math.pow(details.costGrowth ?? 1.35, level));
-          costSpan.textContent = `$${nextCost}`;
+          const nextCost = details.costs?.[level];
+          costSpan.textContent = Number.isFinite(nextCost) ? `$${nextCost}` : 'Max';
         }
       });
     }
@@ -855,29 +857,41 @@ export class GameState {
     const upgrade = ENEMY_UPGRADES[upgradeId];
     if (!upgrade) return false;
     const currentLevel = this.enemyUpgrades[upgradeId] || 0;
-    if (upgrade.maxLevel && currentLevel >= upgrade.maxLevel) {
+    const maxLevel = upgrade.maxLevel ?? (Array.isArray(upgrade.costs) ? upgrade.costs.length : 0);
+    if (maxLevel && currentLevel >= maxLevel) {
       Logger.warn(`${upgrade.label} upgrade is maxed out`);
       return false;
     }
-    const cost = Math.ceil(upgrade.cost * Math.pow(upgrade.costGrowth ?? 1.5, currentLevel));
+    const cost = upgrade.costs?.[currentLevel];
+    if (!Number.isFinite(cost)) {
+      Logger.warn('No further upgrade cost defined');
+      return false;
+    }
     if (this.enemyBudget < cost) {
       Logger.warn('Enemy player lacks sufficient budget');
       return false;
     }
     this.enemyBudget -= cost;
-    this.enemyUpgrades[upgradeId] = currentLevel + 1;
+    const previousMultiplier = currentLevel === 0 ? 1 : upgrade.multipliers?.[currentLevel - 1] ?? 1;
+    const nextMultiplier = upgrade.multipliers?.[currentLevel] ?? previousMultiplier;
+    const multiplierStep = previousMultiplier > 0 ? nextMultiplier / previousMultiplier : nextMultiplier;
     switch (upgradeId) {
       case 'speed':
-        this.enemyModifiers.speed *= 1 + upgrade.step;
+        this.enemyModifiers.speed *= multiplierStep;
         break;
       case 'health':
-        this.enemyModifiers.health *= 1 + upgrade.step;
+        this.enemyModifiers.health *= multiplierStep;
         break;
       default:
         break;
     }
-    const inflationFactor = upgradeId === 'speed' ? 0.22 : 0.28;
-    this.enemyCostModifier *= 1 + upgrade.step * inflationFactor;
+    const previousInflation = currentLevel === 0 ? 1 : upgrade.inflation?.[currentLevel - 1] ?? 1;
+    const nextInflation = upgrade.inflation?.[currentLevel] ?? previousInflation;
+    const inflationStep = previousInflation > 0 ? nextInflation / previousInflation : nextInflation;
+    if (inflationStep > 0) {
+      this.enemyCostModifier *= inflationStep;
+    }
+    this.enemyUpgrades[upgradeId] = currentLevel + 1;
     Logger.info(`Enemy player upgraded ${upgrade.label} to level ${this.enemyUpgrades[upgradeId]}`);
     return true;
   }
