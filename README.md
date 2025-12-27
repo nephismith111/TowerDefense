@@ -33,9 +33,11 @@ The entry point remains `index.html`, which bootstraps `src/main.js`. The game s
 - Enemy budget grows organically each wave and whenever a unit reaches the exit; unused funds carry over, so saving toward a bomber is viable
 - Heavy units unlock as waves advance and respect per-wave caps (max 100 sends per wave, 60 s timer), preventing early destroyer spam while still rewarding late-round savings
 - Tower player now receives a bounty at the end of each wave for holding out, helping them keep pace with the escalating assault
+- The shared HUD now lives across the top: commander stats left, defenders right, and a shared center strip with the speed selector plus an emergency **Advance Wave** button when a round stalls
 
 ## Development Tips
 - Adjust logging verbosity by setting `Logger.level` (exported from `src/core/logger.js`)
+- Towers now unlock across the first five waves; tune each entry's `minWave` in `src/config.js` if you reshape the early-game tech curve
 - When adding new towers or enemies, update the relevant `CONFIG` sections and extend the Vitest coverage to lock expected behaviour
 - Balance the new `Velocity` power-up by tweaking `powerups.velocity` in `GameState`; it multiplies projectile speed without touching lasers
 - The speed selector and procedural path rely on the virtual clock—test multiple speed multipliers to catch time-dependent bugs

@@ -7,58 +7,58 @@ This sheet captures the five-step upgrade ladders introduced for both players. C
 ### Rate
 | Tier | Cost | Multiplier | Tower Cost Inflation |
 | --- | --- | --- | --- |
-| 1 | $1,200 | ×1.8 fire speed | ×1.25 |
-| 2 | $6,000 | ×3.5 fire speed | ×1.40 |
-| 3 | $25,000 | ×7.0 fire speed | ×1.60 |
-| 4 | $90,000 | ×12.5 fire speed | ×1.80 |
-| 5 | $220,000 | ×20 fire speed | ×2.00 |
+| 1 | $600 | ×1.35 fire speed | ×1.10 |
+| 2 | $2,200 | ×1.80 fire speed | ×1.18 |
+| 3 | $7,000 | ×2.40 fire speed | ×1.28 |
+| 4 | $20,000 | ×3.20 fire speed | ×1.40 |
+| 5 | $50,000 | ×4.20 fire speed | ×1.55 |
 
 ### Range
 | Tier | Cost | Multiplier | Tower Cost Inflation |
 | --- | --- | --- | --- |
-| 1 | $1,000 | ×1.6 radius | ×1.20 |
-| 2 | $4,200 | ×2.6 radius | ×1.35 |
-| 3 | $16,000 | ×4.2 radius | ×1.50 |
-| 4 | $60,000 | ×6.2 radius | ×1.70 |
-| 5 | $160,000 | ×9.0 radius | ×1.90 |
+| 1 | $550 | ×1.25 radius | ×1.08 |
+| 2 | $2,000 | ×1.60 radius | ×1.16 |
+| 3 | $6,500 | ×2.10 radius | ×1.26 |
+| 4 | $19,000 | ×2.75 radius | ×1.36 |
+| 5 | $42,000 | ×3.40 radius | ×1.50 |
 
 ### Power
 | Tier | Cost | Multiplier | Tower Cost Inflation |
 | --- | --- | --- | --- |
-| 1 | $1,500 | ×2.3 damage | ×1.30 |
-| 2 | $7,500 | ×5.0 damage | ×1.50 |
-| 3 | $35,000 | ×10.5 damage | ×1.75 |
-| 4 | $120,000 | ×19.0 damage | ×2.00 |
-| 5 | $320,000 | ×32.0 damage | ×2.30 |
+| 1 | $700 | ×1.50 damage | ×1.12 |
+| 2 | $2,600 | ×2.20 damage | ×1.22 |
+| 3 | $8,200 | ×3.10 damage | ×1.34 |
+| 4 | $24,000 | ×4.30 damage | ×1.48 |
+| 5 | $60,000 | ×5.60 damage | ×1.65 |
 
 ### Velocity
 | Tier | Cost | Multiplier | Tower Cost Inflation |
 | --- | --- | --- | --- |
-| 1 | $900 | ×1.6 projectile speed | ×1.18 |
-| 2 | $4,200 | ×2.7 projectile speed | ×1.32 |
-| 3 | $18,000 | ×4.5 projectile speed | ×1.50 |
-| 4 | $68,000 | ×7.0 projectile speed | ×1.70 |
-| 5 | $180,000 | ×10.5 projectile speed | ×1.90 |
+| 1 | $480 | ×1.30 projectile speed | ×1.07 |
+| 2 | $1,800 | ×1.75 projectile speed | ×1.15 |
+| 3 | $5,200 | ×2.30 projectile speed | ×1.24 |
+| 4 | $15,000 | ×3.00 projectile speed | ×1.34 |
+| 5 | $36,000 | ×3.80 projectile speed | ×1.46 |
 
 ## Enemy Commander Upgrades
 
 ### Speed
 | Tier | Cost | Multiplier | Unit Cost Inflation |
 | --- | --- | --- | --- |
-| 1 | $800 | ×1.8 speed | ×1.35 |
-| 2 | $4,000 | ×3.2 speed | ×1.55 |
-| 3 | $20,000 | ×5.5 speed | ×1.80 |
-| 4 | $90,000 | ×9.0 speed | ×2.10 |
-| 5 | $240,000 | ×14.0 speed | ×2.40 |
+| 1 | $500 | ×1.4 speed | ×1.12 |
+| 2 | $2,000 | ×1.9 speed | ×1.22 |
+| 3 | $7,000 | ×2.5 speed | ×1.34 |
+| 4 | $22,000 | ×3.2 speed | ×1.48 |
+| 5 | $60,000 | ×4.0 speed | ×1.65 |
 
 ### Health
 | Tier | Cost | Multiplier | Unit Cost Inflation |
 | --- | --- | --- | --- |
-| 1 | $1,000 | ×2.0 health | ×1.40 |
-| 2 | $5,200 | ×3.8 health | ×1.65 |
-| 3 | $26,000 | ×6.5 health | ×1.95 |
-| 4 | $110,000 | ×10.5 health | ×2.25 |
-| 5 | $280,000 | ×17.0 health | ×2.60 |
+| 1 | $650 | ×1.45 health | ×1.14 |
+| 2 | $2,300 | ×2.1 health | ×1.26 |
+| 3 | $7,800 | ×2.9 health | ×1.38 |
+| 4 | $24,000 | ×3.8 health | ×1.52 |
+| 5 | $65,000 | ×4.8 health | ×1.70 |
 
 ## Late-Game Economy
 

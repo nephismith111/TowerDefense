@@ -7,6 +7,7 @@ import { TEXTURES } from '../textures.js';
 import { ENEMY_QUEUE_CONFIG, ENEMY_UPGRADES, AUTO_WAVE_CONFIG, ENEMY_INCOME_CONFIG, ENEMY_HOTKEYS, ENEMY_SPECIAL_KEYS } from '../constants/enemyControls.js';
 import { createStripedPattern } from '../utils/graphics.js';
 import { attachEnemyControls } from '../input/enemy-controller.js';
+import { DEFENDER_BOUNTY } from '../balance.js';
 
 const FRAME_MS = 16;
 
@@ -204,6 +205,8 @@ export class GameState {
       .forEach(([key, tower]) => {
         const button = this.document.createElement('button');
         button.dataset.towerId = key;
+        const minWave = tower.minWave ?? 1;
+        button.dataset.minWave = String(minWave);
         if (tower.special) {
           button.classList.add(`tower-${tower.special}`);
         }
@@ -238,6 +241,13 @@ export class GameState {
         button.appendChild(nameDiv);
         button.appendChild(costDiv);
 
+        const lockDiv = this.document.createElement('div');
+        lockDiv.className = 'tower-lock';
+        lockDiv.dataset.role = 'tower-lock';
+        lockDiv.textContent = `Wave ${minWave}`;
+        lockDiv.hidden = this.wave >= minWave;
+        button.appendChild(lockDiv);
+
         if (tower.maxCount) {
           const countDiv = this.document.createElement('div');
           countDiv.className = 'tower-count';
@@ -246,6 +256,9 @@ export class GameState {
         }
 
         button.onclick = () => this.selectTower(tower.id);
+        if (this.wave < minWave) {
+          button.classList.add('locked');
+        }
         towerSelection.appendChild(button);
       });
 
@@ -331,6 +344,16 @@ export class GameState {
         Logger.error(error.message);
       }
     });
+
+    const advanceWaveButton = this.document?.getElementById('advanceWaveButton');
+    if (advanceWaveButton) {
+      advanceWaveButton.addEventListener('click', () => {
+        if (this.advanceWaveManually()) {
+          advanceWaveButton.classList.add('flash');
+          setTimeout(() => advanceWaveButton.classList.remove('flash'), 250);
+        }
+      });
+    }
   }
 
   purchasePowerup(type) {
@@ -382,6 +405,11 @@ export class GameState {
   selectTower(towerId) {
     const towerConfig = CONFIG.TOWER_TYPES[towerId.toUpperCase()];
     if (!towerConfig) return;
+    const minWave = towerConfig.minWave ?? 1;
+    if (this.wave < minWave) {
+      Logger.warn(`${towerId} unlocks at wave ${minWave}`);
+      return;
+    }
     const purchaseCost = this.getTowerCost(towerId.toUpperCase());
     if (this.money >= purchaseCost) {
       this.selectedTower = towerId;
@@ -518,9 +546,13 @@ export class GameState {
       this.spawnAccumulator = 0;
       this.destroyersSpawnedThisWave = false;
       this.resetEnemyWaveCounts();
-      this.enemyIncomeRate *= this.enemyIncomeGrowth;
-      this.enemyBudget += this.enemyIncomeRate * 0.5;
-      const bounty = Math.floor(180 + this.wave * 45);
+      if (!ENEMY_INCOME_CONFIG.capWave || this.wave < ENEMY_INCOME_CONFIG.capWave) {
+        this.enemyIncomeRate *= this.enemyIncomeGrowth;
+        this.enemyBudget += this.enemyIncomeRate * 0.5;
+      } else {
+        this.enemyIncomeRate = 0;
+      }
+      const bounty = Math.floor(DEFENDER_BOUNTY.base + (this.wave - 1) * DEFENDER_BOUNTY.perWave);
       this.money += bounty;
       Logger.info(`Wave ${this.wave} starting — tower bounty +$${bounty}`);
     }
@@ -735,16 +767,28 @@ export class GameState {
       const button = this.document?.querySelector(`#towerSelection button[data-tower-id="${typeKey}"]`);
       if (!button) return;
       const towerType = typeKey.toLowerCase();
-      const maxCount = CONFIG.TOWER_TYPES[typeKey].maxCount;
+      const towerConfig = CONFIG.TOWER_TYPES[typeKey];
+      const maxCount = towerConfig.maxCount;
+      const minWave = Number(button.dataset.minWave || towerConfig.minWave || 1);
+      const unlocked = this.wave >= minWave;
+      const currentCost = this.getTowerCost(typeKey);
       const costLabel = button.querySelector('[data-role="tower-cost"]');
       if (costLabel) {
-        costLabel.textContent = `$${this.getTowerCost(typeKey)}`;
+        costLabel.textContent = unlocked ? `$${currentCost}` : `Wave ${minWave}`;
       }
+      const lockBadge = button.querySelector('[data-role="tower-lock"]');
+      if (lockBadge) {
+        lockBadge.hidden = unlocked;
+        if (!unlocked) {
+          lockBadge.textContent = `Wave ${minWave}`;
+        }
+      }
+      button.classList.toggle('locked', !unlocked);
       const countElement = button.querySelector('.tower-count');
       if (countElement) {
         countElement.textContent = `${this.towerCounts[towerType] || 0}/${maxCount}`;
       }
-      button.disabled = this.money < this.getTowerCost(typeKey);
+      button.disabled = !unlocked || this.money < currentCost;
     });
 
     const enemyKeyList = this.document?.getElementById('enemyKeyList');
@@ -940,8 +984,26 @@ export class GameState {
     return true;
   }
 
+  advanceWaveManually() {
+    if (this.gameOver) return false;
+    const hadOpposition = this.enemies.length > 0 || this.enemyQueue.length > 0 || this.waveActive;
+    this.enemies = [];
+    this.enemyQueue = [];
+    this.spawnAccumulator = 0;
+    this.enemiesSpawned = this.maxEnemiesPerWave;
+    this.waveEnemyQueued = Math.max(this.waveEnemyQueued, this.maxEnemiesPerWave);
+    this.waveExpired = true;
+    this.waveActive = true;
+    Logger.info('Wave manually advanced by players');
+    return hadOpposition;
+  }
+
   updateEnemyEconomy() {
-    this.enemyBudget += this.enemyIncomeRate * (this.deltaTime / 1000);
+    const incomeCap = ENEMY_INCOME_CONFIG.capWave;
+    const incomeActive = (!incomeCap || this.wave < incomeCap) && this.enemyIncomeRate > 0;
+    if (incomeActive) {
+      this.enemyBudget += this.enemyIncomeRate * (this.deltaTime / 1000);
+    }
     if (this.enemyBudget < 0) this.enemyBudget = 0;
   }
 }

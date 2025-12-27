@@ -1,55 +1,55 @@
 export const INCOME_SETTINGS = {
   capWave: 15,
-  enemyIncomePerSecond: 20,
-  enemyPerWaveGrowth: 1.18
+  enemyIncomePerSecond: 12,
+  enemyPerWaveGrowth: 1.12
 };
 
-export const ENEMY_ESCAPE_BONUS = 1.05;
+export const ENEMY_ESCAPE_BONUS = 1.02;
 
 export const DEFENDER_BOUNTY = {
-  base: 200,
-  perWave: 50
+  base: 120,
+  perWave: 35
 };
 
 export const TOWER_UPGRADES = {
   rate: {
     label: 'Rate',
-    costs: [1200, 6000, 25000, 90000, 220000],
-    multipliers: [1.8, 3.5, 7, 12.5, 20],
-    inflation: [1.25, 1.4, 1.6, 1.8, 2.0]
+    costs: [600, 2200, 7000, 20000, 50000],
+    multipliers: [1.35, 1.8, 2.4, 3.2, 4.2],
+    inflation: [1.10, 1.18, 1.28, 1.40, 1.55]
   },
   range: {
     label: 'Range',
-    costs: [1000, 4200, 16000, 60000, 160000],
-    multipliers: [1.6, 2.6, 4.2, 6.2, 9],
-    inflation: [1.2, 1.35, 1.5, 1.7, 1.9]
+    costs: [550, 2000, 6500, 19000, 42000],
+    multipliers: [1.25, 1.6, 2.1, 2.75, 3.4],
+    inflation: [1.08, 1.16, 1.26, 1.36, 1.50]
   },
   power: {
     label: 'Power',
-    costs: [1500, 7500, 35000, 120000, 320000],
-    multipliers: [2.3, 5, 10.5, 19, 32],
-    inflation: [1.3, 1.5, 1.75, 2.0, 2.3]
+    costs: [700, 2600, 8200, 24000, 60000],
+    multipliers: [1.5, 2.2, 3.1, 4.3, 5.6],
+    inflation: [1.12, 1.22, 1.34, 1.48, 1.65]
   },
   velocity: {
     label: 'Velocity',
-    costs: [900, 4200, 18000, 68000, 180000],
-    multipliers: [1.6, 2.7, 4.5, 7, 10.5],
-    inflation: [1.18, 1.32, 1.5, 1.7, 1.9]
+    costs: [480, 1800, 5200, 15000, 36000],
+    multipliers: [1.3, 1.75, 2.3, 3.0, 3.8],
+    inflation: [1.07, 1.15, 1.24, 1.34, 1.46]
   }
 };
 
 export const ENEMY_UPGRADE_TIERS = {
   speed: {
     label: 'Speed',
-    costs: [800, 4000, 20000, 90000, 240000],
-    multipliers: [1.8, 3.2, 5.5, 9, 14],
-    inflation: [1.35, 1.55, 1.8, 2.1, 2.4]
+    costs: [500, 2000, 7000, 22000, 60000],
+    multipliers: [1.4, 1.9, 2.5, 3.2, 4.0],
+    inflation: [1.12, 1.22, 1.34, 1.48, 1.65]
   },
   health: {
     label: 'Health',
-    costs: [1000, 5200, 26000, 110000, 280000],
-    multipliers: [2.0, 3.8, 6.5, 10.5, 17],
-    inflation: [1.4, 1.65, 1.95, 2.25, 2.6]
+    costs: [650, 2300, 7800, 24000, 65000],
+    multipliers: [1.45, 2.1, 2.9, 3.8, 4.8],
+    inflation: [1.14, 1.26, 1.38, 1.52, 1.70]
   }
 };
 

@@ -1,7 +1,7 @@
 import { generateOrthogonalPath } from './utils/path.js';
 
 const GRID_SIZE = 40;
-const INITIAL_MONEY = 15000;
+const INITIAL_MONEY = 1200;
 const INITIAL_LIVES = 20;
 const CANVAS_WIDTH = 800;
 const CANVAS_HEIGHT = 600;
@@ -48,18 +48,19 @@ export const CONFIG = {
     TOWER_TYPES: {
         RAPID: {
             id: 'rapid',
-            cost: 75,
+            cost: 90,
             range: 100,
             damage: 4,
             fireRate: 250,
             color: '#2ecc71',
             name: 'Rapid Fire',
             description: 'Fast but weak shots',
-            maxCount: 800
+            maxCount: 800,
+            minWave: 1
         },
         BALANCED: {
             id: 'balanced',
-            cost: 100,
+            cost: 135,
             range: 130,
             damage: 12,
             fireRate: 800,
@@ -67,6 +68,7 @@ export const CONFIG = {
             name: 'Balanced',
             description: 'All-round performer',
             maxCount: 600,
+            minWave: 1,
             style: {
                 border: '2px solid #2980b9',
                 shadow: '0 0 10px rgba(52, 152, 219, 0.5)'
@@ -74,18 +76,19 @@ export const CONFIG = {
         },
         SNIPER: {
             id: 'sniper',
-            cost: 175,
+            cost: 225,
             range: 250,
             damage: 100,
             fireRate: 2000,
             color: '#e74c3c',
             name: 'Sniper',
             description: 'Long range, high damage',
-            maxCount: 1000
+            maxCount: 1000,
+            minWave: 2
         },
         SPLASH: {
             id: 'splash',
-            cost: 200,
+            cost: 260,
             range: 110,
             damage: 20,
             fireRate: 1200,
@@ -93,11 +96,12 @@ export const CONFIG = {
             name: 'Splash Damage',
             special: 'splash',
             description: 'Area damage',
-            maxCount: 40
+            maxCount: 40,
+            minWave: 3
         },
         SLOW: {
             id: 'slow',
-            cost: 150,
+            cost: 200,
             range: 140,
             damage: 15,
             fireRate: 1000,
@@ -105,11 +109,12 @@ export const CONFIG = {
             name: 'Slowing Tower',
             special: 'slow',
             description: 'Slows enemies',
-            maxCount: 400
+            maxCount: 400,
+            minWave: 2
         },
         FREEZE: {
             id: 'freeze',
-            cost: 225,
+            cost: 300,
             range: 100,
             damage: 5,
             fireRate: 1500,
@@ -118,6 +123,7 @@ export const CONFIG = {
             special: 'freeze',
             description: 'Temporarily freezes',
             maxCount: 300,
+            minWave: 4,
             style: {
                 border: '2px solid #00cccc',
                 shadow: '0 0 15px rgba(0, 255, 255, 0.6)'
@@ -125,7 +131,7 @@ export const CONFIG = {
         },
         TAX: {
             id: 'tax',
-            cost: 175,
+            cost: 230,
             range: 130,
             damage: 8,
             fireRate: 1000,
@@ -133,11 +139,12 @@ export const CONFIG = {
             name: 'Tax Tower',
             special: 'tax',
             description: 'Drains over time',
-            maxCount: 400
+            maxCount: 400,
+            minWave: 4
         },
         SPREADSHOT: {
             id: 'spreadshot',
-            cost: 250,
+            cost: 330,
             range: 200,
             damage: 15,
             fireRate: 1200,
@@ -145,11 +152,12 @@ export const CONFIG = {
             name: 'Spread Shot',
             special: 'spread',
             description: 'Hits multiple targets',
-            maxCount: 300
+            maxCount: 300,
+            minWave: 5
         },
         LASER: {
             id: 'laser',
-            cost: 300,
+            cost: 380,
             range: 150,
             damage: 2,
             fireRate: 75,
@@ -158,6 +166,7 @@ export const CONFIG = {
             special: 'laser',
             description: 'Continuous damage',
             maxCount: 300,
+            minWave: 5,
             style: {
                 border: '2px solid #cccccc',
                 shadow: '0 0 20px rgba(255, 255, 255, 0.8)'
@@ -165,7 +174,7 @@ export const CONFIG = {
         },
         MONEY: {
             id: 'money',
-            cost: 200,
+            cost: 240,
             range: 0,
             damage: 0,
             fireRate: 0,
@@ -173,7 +182,8 @@ export const CONFIG = {
             name: 'Money Maker',
             special: 'money',
             description: 'Generates income',
-            maxCount: 120
+            maxCount: 120,
+            minWave: 3
         }
     },
 
@@ -188,8 +198,8 @@ export const CONFIG = {
             size: 10,
             description: 'Standard Baddie',
             minWave: 1,
-            maxPerWaveBase: 15,
-            maxPerWaveGrowth: 1.2,
+            maxPerWaveBase: 40,
+            maxPerWaveGrowth: 1.15,
             style: {
                 border: '2px solid #c0392b',
                 shadow: '0 0 8px rgba(231, 76, 60, 0.6)'

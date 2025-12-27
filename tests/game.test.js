@@ -3,63 +3,98 @@ import { CONFIG, Enemy, Projectile, Tower, createGame, setGame } from '../src/ga
 
 const buildDom = () => {
     document.body.innerHTML = `
-        <div>
-            <div class="hud">
-                <div class="stats">
-                    <span>💰 Money: <span id="money">150</span></span>
-                    <span>❤️ Lives: <span id="lives">15</span></span>
-                    <span>🌊 Wave: <span id="wave">1</span></span>
-                    <span>⚡ Speed: <select id="gameSpeed">
-                        <option value="1">1x</option>
-                        <option value="2">2x</option>
-                    </select></span>
+        <div class="game-container">
+            <header class="hud">
+                <div class="hud-row">
+                    <div class="hud-column enemy-column">
+                        <div class="stat-line">
+                            <span>Budget</span>
+                            <strong id="enemyBudget">600</strong>
+                        </div>
+                        <div class="stat-line">
+                            <span>Sent</span>
+                            <strong><span id="enemyQueueCount">0</span>/<span id="enemyQueueLimit">100</span></strong>
+                        </div>
+                        <div class="stat-line">
+                            <span>Pending</span>
+                            <strong id="enemyQueueLength">0</strong>
+                        </div>
+                    </div>
+                    <div class="hud-column shared-column">
+                        <div class="shared-metrics">
+                            <div class="metric">
+                                <span>Wave</span>
+                                <strong id="wave">1</strong>
+                            </div>
+                            <div class="metric">
+                                <span>Timer</span>
+                                <strong id="enemyWaveTimer">60.0s</strong>
+                            </div>
+                            <div class="metric">
+                                <span>Auto</span>
+                                <strong id="enemyAutoWaveStatus">Ready</strong>
+                            </div>
+                        </div>
+                        <div class="shared-controls">
+                            <label>Speed
+                                <select id="gameSpeed">
+                                    <option value="1">1x</option>
+                                    <option value="2">2x</option>
+                                </select>
+                            </label>
+                            <button id="advanceWaveButton" type="button">Advance Wave</button>
+                            <span><span id="enemyAutoWaveKey">Space</span><span id="enemyAutoWaveCost">$460</span></span>
+                        </div>
+                    </div>
+                    <div class="hud-column player-column">
+                        <div class="stat-line">
+                            <span>Money</span>
+                            <strong id="money">1200</strong>
+                        </div>
+                        <div class="stat-line">
+                            <span>Lives</span>
+                            <strong id="lives">20</strong>
+                        </div>
+                    </div>
                 </div>
-            </div>
-            <div class="game-layout">
-                <div id="enemyLegend" class="side-panel">
-                    <h3>Enemy Types</h3>
-                    <div class="legend-grid"></div>
-                </div>
-                <canvas id="gameCanvas" width="800" height="600"></canvas>
-                <div class="powerups-container">
-                    <button id="boostRate" class="powerup-button" data-type="rate">
-                        Rate +10%
-                        <div class="powerup-cost">$475</div>
-                        <div class="powerup-count">0</div>
-                    </button>
-                    <button id="boostRange" class="powerup-button" data-type="range">
-                        Range +10%
-                        <div class="powerup-cost">$525</div>
-                        <div class="powerup-count">0</div>
-                    </button>
-                    <button id="boostPower" class="powerup-button" data-type="power">
-                        Power +10%
-                        <div class="powerup-cost">$500</div>
-                        <div class="powerup-count">0</div>
-                    </button>
-                    <button id="boostVelocity" class="powerup-button" data-type="velocity">
-                        Velocity +10%
-                        <div class="powerup-cost">$450</div>
-                        <div class="powerup-count">0</div>
-                    </button>
-                </div>
-                <div class="side-panel">
-                    <h3>Available Towers</h3>
+            </header>
+            <div class="battlefield">
+                <aside class="control-panel enemy-panel">
+                    <div id="enemyKeyList"></div>
+                    <div id="enemyUpgradeList"></div>
+                    <section id="enemyLegend">
+                        <div class="legend-grid"></div>
+                    </section>
+                </aside>
+                <main class="canvas-stage">
+                    <canvas id="gameCanvas" width="800" height="600"></canvas>
+                </main>
+                <aside class="control-panel player-panel">
                     <div id="towerSelection" class="tower-grid"></div>
-                </div>
+                    <div class="powerups-container">
+                        <button id="boostRate" class="powerup-button" data-type="rate">
+                            Rate +10%
+                            <div class="powerup-cost">$475</div>
+                            <div class="powerup-count">0</div>
+                        </button>
+                        <button id="boostRange" class="powerup-button" data-type="range">
+                            Range +10%
+                            <div class="powerup-cost">$525</div>
+                            <div class="powerup-count">0</div>
+                        </button>
+                        <button id="boostPower" class="powerup-button" data-type="power">
+                            Power +10%
+                            <div class="powerup-cost">$500</div>
+                            <div class="powerup-count">0</div>
+                        </button>
+                        <button id="boostVelocity" class="powerup-button" data-type="velocity">
+                            Velocity +10%
+                            <div class="powerup-cost">$450</div>
+                            <div class="powerup-count">0</div>
+                        </button>
+                    </div>
+                </aside>
             </div>
-        </div>
-        <div class="test-enemy-overlay">
-            <span id="enemyBudget"></span>
-            <span id="enemyQueueCount"></span>
-            <span id="enemyQueueLimit"></span>
-            <span id="enemyQueueLength"></span>
-            <span id="enemyWaveTimer"></span>
-            <span id="enemyAutoWaveStatus"></span>
-            <div id="enemyKeyList"></div>
-            <div id="enemyUpgradeList"></div>
-            <span id="enemyAutoWaveKey"></span>
-            <span id="enemyAutoWaveCost"></span>
         </div>
     `;
 };
