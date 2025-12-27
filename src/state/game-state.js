@@ -1,13 +1,17 @@
 import { CONFIG } from '../config.js';
+import { COMBO_SETTINGS, SPECIAL_SETTINGS } from '../balance.js';
 import { Logger } from '../core/logger.js';
 import { Tower } from '../entities/tower.js';
 import { Enemy } from '../entities/enemy.js';
 import { getGame, setGame } from './global-game.js';
 import { TEXTURES } from '../textures.js';
-import { ENEMY_QUEUE_CONFIG, ENEMY_UPGRADES, AUTO_WAVE_CONFIG, ENEMY_INCOME_CONFIG, ENEMY_HOTKEYS, ENEMY_SPECIAL_KEYS } from '../constants/enemyControls.js';
 import { createStripedPattern } from '../utils/graphics.js';
-import { attachEnemyControls } from '../input/enemy-controller.js';
-import { DEFENDER_BOUNTY } from '../balance.js';
+import { buildWaveQueue } from '../domain/wave-planner.js';
+import { getWaveBounty } from '../domain/economy.js';
+import { getEconomyCost, getEconomyMultiplier, getUpgradeCost, getUpgradeMultiplier } from '../domain/upgrade-planner.js';
+import { getComboMultiplier, getSupportReward } from '../domain/combo.js';
+import { getFreezePulseCost, getScreenBurstCost, getScreenBurstDamage } from '../domain/specials.js';
+import { attachSupportControls } from '../input/support-controller.js';
 
 const FRAME_MS = 16;
 
@@ -35,25 +39,9 @@ export class GameState {
           : CONFIG.DEFAULT_PATH_POINTS);
     this.path = pathSource.map((point) => ({ ...point }));
 
-    this.enemyBudget = ENEMY_INCOME_CONFIG.baseBudget;
-    this.enemyIncomeRate = ENEMY_INCOME_CONFIG.incomePerSecond;
-    this.enemyIncomeGrowth = ENEMY_INCOME_CONFIG.perWaveGrowth;
-    this.enemyModifiers = { speed: 1, health: 1 };
-    this.enemyUpgrades = Object.keys(ENEMY_UPGRADES).reduce((acc, key) => {
-      acc[key] = 0;
-      return acc;
-    }, {});
-    this.enemyQueue = [];
-    this.enemyQueueLimit = ENEMY_QUEUE_CONFIG.maxSize;
-    this.enemyAutoWave = { lastUsedAt: -Infinity };
-    this.enemyCostModifier = 1;
-    this.enemyWaveCounts = {};
     this.towerCostModifier = 1;
-    this.waveEnemyCap = 100;
-    this.waveDurationMs = 60000;
-    this.waveEnemyQueued = 0;
-    this.waveExpired = false;
-    this.waveStartTime = 0;
+    this.waveQueue = [];
+    this.waveTotalCount = 0;
     this.waveActive = false;
     this.backgroundPattern = null;
     this.pathPattern = null;
@@ -61,13 +49,30 @@ export class GameState {
     this.flashEffects = [];
     this.destroyerProjectiles = [];
     this.powerups = {
-      rate: { count: 0, cost: 300, multiplier: 1, step: 0.1 },
-      range: { count: 0, cost: 525, multiplier: 1, step: 0.1 },
-      power: { count: 0, cost: 800, multiplier: 1, step: 0.1 },
-      velocity: { count: 0, cost: 450, multiplier: 1, step: 0.1 }
+      rate: { count: 0, multiplier: 1 },
+      range: { count: 0, multiplier: 1 },
+      power: { count: 0, multiplier: 1 },
+      velocity: { count: 0, multiplier: 1 },
+      economy: { count: 0, multiplier: 1 }
     };
     this.speedMultiplier = 1;
     this.projectileSpeedMultiplier = 1;
+    this.comboCount = 0;
+    this.comboMultiplier = 1;
+    this.mathPrompt = null;
+    this.mathAnswer = null;
+    this.mathDeadline = 0;
+    this.mathIntervalMs = COMBO_SETTINGS.promptIntervalMs;
+    this.lastSupportReward = 0;
+    this.mathInput = null;
+    this.mathPromptEl = null;
+    this.mathTimerEl = null;
+    this.mathInputValue = '';
+    this.specials = {
+      screenBurst: { count: 0 },
+      freezePulse: { count: 0, armed: false }
+    };
+    this.freezePulseArea = null;
     this.towerCounts = {};
     this.lives = CONFIG.INITIAL_LIVES;
     this.wave = 1;
@@ -75,10 +80,7 @@ export class GameState {
     this.enemies = [];
     this.projectiles = [];
     this.selectedTower = null;
-    this.waveInProgress = false;
-    this.enemiesSpawned = 0;
-    this.maxEnemiesPerWave = 0;
-    this.spawnInterval = ENEMY_QUEUE_CONFIG.spawnIntervalMs || CONFIG.ENEMY_SPAWN_INTERVAL;
+    this.spawnInterval = CONFIG.ENEMY_SPAWN_INTERVAL;
     this.spawnAccumulator = 0;
     this.gameOver = false;
     this.lastUpdateTime = Date.now();
@@ -88,17 +90,18 @@ export class GameState {
     this.mouseY = 0;
     this.poofs = [];
     this.canSeeInvisible = false;
-    this.destroyersSpawnedThisWave = false;
 
     this.initializeTowerCounts();
     this.initializeTowerSelection();
     this.initializePowerups();
-    this.initializeEnemyOverlay();
+    this.initializeSpecials();
+    this.initializeWaveControls();
+    this.initializeMathLane();
     this.initializeEventHandlers();
-    attachEnemyControls(this.document);
+    attachSupportControls(this.document);
 
     Logger.info('Game state initialized');
-    this.waveStartTime = this.time;
+    this.startWave();
   }
 
   initializeTowerCounts() {
@@ -108,86 +111,184 @@ export class GameState {
   }
 
   initializePowerups() {
-    ['Rate', 'Range', 'Power', 'Velocity'].forEach((type) => {
+    ['Rate', 'Range', 'Power', 'Velocity', 'Economy'].forEach((type) => {
       const btn = this.document?.getElementById(`boost${type}`);
       if (!btn) return;
       btn.onclick = () => this.purchasePowerup(type.toLowerCase());
     });
   }
 
-  initializeEnemyOverlay() {
+  initializeMathLane() {
     if (!this.document) return;
-    const queueLimit = this.document.getElementById('enemyQueueLimit');
-    if (queueLimit) {
-      queueLimit.textContent = String(this.waveEnemyCap);
-    }
-    const queueLen = this.document.getElementById('enemyQueueLength');
-    if (queueLen) queueLen.textContent = '0';
-    const waveTimer = this.document.getElementById('enemyWaveTimer');
-    if (waveTimer) waveTimer.textContent = `${(this.waveDurationMs / 1000).toFixed(1)}s`;
+    this.mathPromptEl = this.document.getElementById('mathPrompt');
+    this.mathTimerEl = this.document.getElementById('mathTimer');
+    this.mathInput = this.document.getElementById('mathAnswer');
+    this.generateMathPrompt();
+  }
 
-    const keyList = this.document.getElementById('enemyKeyList');
-    if (keyList) {
-      keyList.innerHTML = '';
-      Object.entries(ENEMY_HOTKEYS).forEach(([key, type]) => {
-        const cost = this.getEnemyPurchaseCost(type);
-        const minWave = CONFIG.ENEMY_TYPES[type]?.minWave ?? 1;
-        const item = this.document.createElement('div');
-        item.className = 'key-card';
-        item.dataset.enemyType = type;
-        item.dataset.minWave = String(minWave);
-        item.innerHTML = `
-          <span class="keycap">${key}</span>
-          <div class="key-meta">
-            <span class="key-label">${type.toLowerCase()}</span>
-            <span class="key-cost" data-role="cost">$${cost}</span>
-          </div>`;
-        keyList.appendChild(item);
-      });
-      Object.values(ENEMY_SPECIAL_KEYS).forEach(({ key, type }) => {
-        const cost = this.getEnemyPurchaseCost(type);
-        const minWave = CONFIG.ENEMY_TYPES[type]?.minWave ?? 1;
-        const item = this.document.createElement('div');
-        item.className = 'key-card';
-        item.dataset.enemyType = type;
-        item.dataset.minWave = String(minWave);
-        item.innerHTML = `
-          <span class="keycap">${key.toUpperCase()}</span>
-          <div class="key-meta">
-            <span class="key-label">${type.toLowerCase()}</span>
-            <span class="key-cost" data-role="cost">$${cost}</span>
-          </div>`;
-        keyList.appendChild(item);
-      });
+  initializeSpecials() {
+    if (!this.document) return;
+    const screenBurstButton = this.document.getElementById('screenBurst');
+    if (screenBurstButton) {
+      screenBurstButton.addEventListener('click', () => this.triggerScreenBurst());
+    }
+    const freezePulseButton = this.document.getElementById('freezePulse');
+    if (freezePulseButton) {
+      freezePulseButton.addEventListener('click', () => this.armFreezePulse());
+    }
+  }
+
+  initializeWaveControls() {
+    if (!this.document) return;
+    const waveCount = this.document.getElementById('enemyQueueLimit');
+    if (waveCount) waveCount.textContent = String(this.waveTotalCount);
+    const queuedCount = this.document.getElementById('enemyQueueLength');
+    if (queuedCount) queuedCount.textContent = String(this.waveQueue.length);
+  }
+
+  generateMathPrompt() {
+    const left = Math.floor(this.random() * 12) + 1;
+    const right = Math.floor(this.random() * 12) + 1;
+    this.mathPrompt = `${left} × ${right}`;
+    this.mathAnswer = left * right;
+    this.mathDeadline = this.time + this.mathIntervalMs;
+    if (this.mathPromptEl) {
+      this.mathPromptEl.textContent = this.mathPrompt;
+    }
+    this.mathInputValue = '';
+    this.syncMathInput();
+  }
+
+  resetCombo() {
+    this.comboCount = 0;
+    this.comboMultiplier = 1;
+    this.lastSupportReward = 0;
+  }
+
+  applySupportReward() {
+    const baseReward = getSupportReward(this.wave);
+    const reward = Math.round(baseReward * this.comboMultiplier * this.powerups.economy.multiplier);
+    this.lastSupportReward = reward;
+    this.money += reward;
+    this.spawnSupportPopup(reward);
+  }
+
+  spawnSupportPopup(amount) {
+    if (!this.document) return;
+    const lane = this.document.querySelector('.math-lane');
+    if (!lane) return;
+    const popup = this.document.createElement('div');
+    popup.className = 'math-reward';
+    popup.textContent = `+$${amount}`;
+    lane.appendChild(popup);
+    setTimeout(() => popup.remove(), 900);
+  }
+
+  submitMathAnswer(rawValue) {
+    if (rawValue === null || rawValue === undefined) return;
+    const trimmed = String(rawValue).trim();
+    if (trimmed.length === 0) return;
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed !== this.mathAnswer) {
+      this.resetCombo();
+      this.generateMathPrompt();
+      return;
+    }
+    this.comboCount += 1;
+    this.comboMultiplier = getComboMultiplier(this.comboCount);
+    this.applySupportReward();
+    this.generateMathPrompt();
+  }
+
+  handleMathKey(event) {
+    if (!this.mathPrompt) return;
+    const isInput = event.target && ['input', 'textarea'].includes(event.target.tagName?.toLowerCase());
+    if (isInput && event.target !== this.mathInput) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+    if (event.key === 'Backspace') {
+      this.mathInputValue = this.mathInputValue.slice(0, -1);
+      this.syncMathInput();
+      event.preventDefault();
+      return;
     }
 
-    const upgradeList = this.document.getElementById('enemyUpgradeList');
-    if (upgradeList) {
-      upgradeList.innerHTML = '';
-      Object.entries(ENEMY_UPGRADES).forEach(([id, details]) => {
-        const item = this.document.createElement('div');
-        item.className = 'key-card';
-        item.dataset.upgradeId = id;
-        const firstCost = details.costs?.[0];
-        const formattedCost = Number.isFinite(firstCost) ? `$${firstCost}` : 'Max';
-        item.innerHTML = `
-          <span class="keycap">${details.key.toUpperCase()}</span>
-          <div class="key-meta">
-            <span class="key-label">${details.label}</span>
-            <span class="key-cost" data-role="cost">${formattedCost}</span>
-            <span class="key-level" data-role="level">Lvl 0</span>
-          </div>`;
-        upgradeList.appendChild(item);
-      });
+    if (!/^\d$/.test(event.key)) return;
+    this.mathInputValue += event.key;
+    if (this.mathAnswer !== null && this.mathInputValue === String(this.mathAnswer)) {
+      this.comboCount += 1;
+      this.comboMultiplier = getComboMultiplier(this.comboCount);
+      this.applySupportReward();
+      this.mathInputValue = '';
+      this.generateMathPrompt();
+    } else if (this.mathInputValue.length > String(this.mathAnswer).length) {
+      this.mathInputValue = this.mathInputValue.slice(-String(this.mathAnswer).length);
     }
+    this.syncMathInput();
+    event.preventDefault();
+  }
 
-    const autoWaveKey = this.document.getElementById('enemyAutoWaveKey');
-    if (autoWaveKey) {
-      autoWaveKey.textContent = AUTO_WAVE_CONFIG.keyCode === 'Space' ? 'Space' : AUTO_WAVE_CONFIG.keyCode;
+  syncMathInput() {
+    if (this.mathInput) {
+      this.mathInput.value = this.mathInputValue;
     }
-    const autoWaveCost = this.document.getElementById('enemyAutoWaveCost');
-    if (autoWaveCost) {
-      autoWaveCost.textContent = `$${AUTO_WAVE_CONFIG.cost}`;
+  }
+
+  triggerScreenBurst() {
+    const special = this.specials.screenBurst;
+    const cost = getScreenBurstCost(special.count);
+    if (this.money < cost) return false;
+    this.money -= cost;
+    special.count += 1;
+    const damage = getScreenBurstDamage(special.count);
+    this.enemies.forEach((enemy) => enemy.takeDamage(damage));
+    this.flashEffects.push({
+      x: this.canvas.width / 2,
+      y: this.canvas.height / 2,
+      startTime: this.time,
+      duration: 400,
+      radius: 220,
+      color: '255, 120, 120'
+    });
+    Logger.info(`Screen burst fired for ${damage} damage`);
+    return true;
+  }
+
+  armFreezePulse() {
+    const special = this.specials.freezePulse;
+    if (special.armed) return false;
+    const cost = getFreezePulseCost(special.count);
+    if (this.money < cost) return false;
+    this.money -= cost;
+    special.count += 1;
+    special.armed = true;
+    Logger.info('Freeze pulse armed');
+    return true;
+  }
+
+  activateFreezePulse(x, y) {
+    const special = this.specials.freezePulse;
+    if (!special.armed) return false;
+    special.armed = false;
+    this.freezePulseArea = {
+      x,
+      y,
+      radius: SPECIAL_SETTINGS.freezePulse.radius,
+      expiresAt: this.time + SPECIAL_SETTINGS.freezePulse.durationMs
+    };
+    Logger.info('Freeze pulse activated');
+    return true;
+  }
+
+  applyFreezePulse(enemy) {
+    if (!this.freezePulseArea) return;
+    if (this.time >= this.freezePulseArea.expiresAt) {
+      this.freezePulseArea = null;
+      return;
+    }
+    const dist = Math.hypot(enemy.x - this.freezePulseArea.x, enemy.y - this.freezePulseArea.y);
+    if (dist <= this.freezePulseArea.radius) {
+      enemy.freezeDuration = Math.max(enemy.freezeDuration, 250);
     }
   }
 
@@ -241,12 +342,14 @@ export class GameState {
         button.appendChild(nameDiv);
         button.appendChild(costDiv);
 
-        const lockDiv = this.document.createElement('div');
-        lockDiv.className = 'tower-lock';
-        lockDiv.dataset.role = 'tower-lock';
-        lockDiv.textContent = `Wave ${minWave}`;
-        lockDiv.hidden = this.wave >= minWave;
-        button.appendChild(lockDiv);
+        if (minWave > 1) {
+          const lockDiv = this.document.createElement('div');
+          lockDiv.className = 'tower-lock';
+          lockDiv.dataset.role = 'tower-lock';
+          lockDiv.textContent = `Wave ${minWave}`;
+          lockDiv.hidden = this.wave >= minWave;
+          button.appendChild(lockDiv);
+        }
 
         if (tower.maxCount) {
           const countDiv = this.document.createElement('div');
@@ -301,10 +404,16 @@ export class GameState {
     });
 
     this.canvas.addEventListener('click', (e) => {
-      if (!this.selectedTower) return;
       const rect = this.canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
+
+      if (this.specials.freezePulse.armed) {
+        this.activateFreezePulse(x, y);
+        return;
+      }
+
+      if (!this.selectedTower) return;
 
       const gridX = Math.floor(x / CONFIG.GRID_SIZE) * CONFIG.GRID_SIZE + CONFIG.GRID_SIZE / 2;
       const gridY = Math.floor(y / CONFIG.GRID_SIZE) * CONFIG.GRID_SIZE + CONFIG.GRID_SIZE / 2;
@@ -354,23 +463,25 @@ export class GameState {
         }
       });
     }
+
+    if (this.document) {
+      this.document.addEventListener('keydown', (event) => this.handleMathKey(event));
+    }
   }
 
   purchasePowerup(type) {
     const powerup = this.powerups[type];
     if (!powerup || powerup.count >= 10000) return;
-    const currentCost = Math.ceil(powerup.cost);
+    const currentCost = type === 'economy'
+      ? getEconomyCost(powerup.count)
+      : getUpgradeCost(powerup.count);
     if (this.money < currentCost) return;
 
     this.money -= currentCost;
     powerup.count += 1;
-    const step = powerup.step ?? 0.1;
-    powerup.multiplier = 1 + powerup.count * step;
-
-    const towerCostBump = 1 + step * (type === 'velocity' ? 0.18 : 0.25);
-    this.towerCostModifier *= towerCostBump;
-    const nextCostFactor = 1 + step * 0.4;
-    powerup.cost = Math.ceil(powerup.cost * nextCostFactor + 1);
+    powerup.multiplier = type === 'economy'
+      ? getEconomyMultiplier(powerup.count)
+      : getUpgradeMultiplier(powerup.count);
 
     this.towers.forEach((tower) => {
       const config = CONFIG.TOWER_TYPES[tower.id.toUpperCase()];
@@ -387,6 +498,8 @@ export class GameState {
         case 'velocity':
           this.projectileSpeedMultiplier = this.powerups.velocity.multiplier;
           break;
+        case 'economy':
+          break;
         default:
           break;
       }
@@ -396,6 +509,13 @@ export class GameState {
     const countElement = this.document?.querySelector(`#${buttonId} .powerup-count`);
     if (countElement) {
       countElement.textContent = `${powerup.count}`;
+    }
+    const costElement = this.document?.querySelector(`#${buttonId} .powerup-cost`);
+    if (costElement) {
+      const nextCost = type === 'economy'
+        ? getEconomyCost(powerup.count)
+        : getUpgradeCost(powerup.count);
+      costElement.textContent = `$${nextCost}`;
     }
 
     Logger.info(`Purchased ${type} powerup (${powerup.count})`);
@@ -429,18 +549,8 @@ export class GameState {
     this.deltaTime = rawDelta * this.speedMultiplier;
     this.time += this.deltaTime;
     this.spawnAccumulator += this.deltaTime;
-    this.updateEnemyEconomy();
-
-    if (!this.waveExpired && this.time - this.waveStartTime >= this.waveDurationMs) {
-      this.waveExpired = true;
-      Logger.info('Wave timer expired');
-    }
 
     while (this.spawnAccumulator >= this.spawnInterval) {
-      if (this.enemiesSpawned >= this.maxEnemiesPerWave) {
-        this.spawnAccumulator = 0;
-        break;
-      }
       const spawned = this.spawnEnemy();
       if (!spawned) {
         break;
@@ -448,13 +558,18 @@ export class GameState {
       this.spawnAccumulator -= this.spawnInterval;
     }
 
+    if (this.mathDeadline && this.time >= this.mathDeadline) {
+      this.resetCombo();
+      this.generateMathPrompt();
+    }
+
     this.enemies = this.enemies.filter((enemy) => {
+      this.applyFreezePulse(enemy);
       const reachedEnd = enemy.update(this);
       if (reachedEnd) {
         this.lives -= 1;
         Logger.warn(`Enemy reached end! Lives: ${this.lives}`);
         this.displayPoof(enemy.x, enemy.y);
-        this.enemyBudget += enemy.value * ENEMY_INCOME_CONFIG.escapeBonusMultiplier;
         return false;
       }
 
@@ -538,26 +653,32 @@ export class GameState {
       win?.alert?.('Game Over!');
     }
 
-    const waveHardLimitReached = this.waveEnemyQueued >= this.waveEnemyCap || this.waveExpired;
-    if (this.waveActive && this.enemies.length === 0 && this.enemyQueue.length === 0 &&
-        (this.enemiesSpawned >= this.maxEnemiesPerWave || waveHardLimitReached)) {
-      this.wave += 1;
-      this.enemiesSpawned = 0;
-      this.spawnAccumulator = 0;
-      this.destroyersSpawnedThisWave = false;
-      this.resetEnemyWaveCounts();
-      if (!ENEMY_INCOME_CONFIG.capWave || this.wave < ENEMY_INCOME_CONFIG.capWave) {
-        this.enemyIncomeRate *= this.enemyIncomeGrowth;
-        this.enemyBudget += this.enemyIncomeRate * 0.5;
-      } else {
-        this.enemyIncomeRate = 0;
-      }
-      const bounty = Math.floor(DEFENDER_BOUNTY.base + (this.wave - 1) * DEFENDER_BOUNTY.perWave);
-      this.money += bounty;
-      Logger.info(`Wave ${this.wave} starting — tower bounty +$${bounty}`);
+    if (this.waveActive && this.enemies.length === 0 && this.waveQueue.length === 0) {
+      this.completeWave();
     }
 
     this.updateUI();
+  }
+
+  startWave() {
+    if (this.gameOver) return;
+    if (COMBO_SETTINGS.resetOnWave) {
+      this.resetCombo();
+    }
+    this.waveQueue = buildWaveQueue(this.wave, this.random);
+    this.waveTotalCount = this.waveQueue.length;
+    this.waveActive = true;
+    this.spawnAccumulator = 0;
+    Logger.info(`Wave ${this.wave} queued (${this.waveTotalCount})`);
+    this.updateUI();
+  }
+
+  completeWave() {
+    const bounty = getWaveBounty(this.wave);
+    this.money += bounty;
+    Logger.info(`Wave ${this.wave} completed — bounty +$${bounty}`);
+    this.wave += 1;
+    this.startWave();
   }
 
   updateDestroyerProjectile(projectile) {
@@ -595,11 +716,10 @@ export class GameState {
   }
 
   spawnEnemy() {
-    if (this.enemyQueue.length > 0) {
-      const nextEnemy = this.enemyQueue.shift();
-      this.enemies.push(new Enemy(nextEnemy.type, this.path, this));
-      this.enemiesSpawned += 1;
-      Logger.debug(`Queued ${nextEnemy.type} enemy deployed`);
+    if (this.waveQueue.length > 0) {
+      const nextType = this.waveQueue.shift();
+      this.enemies.push(new Enemy(nextType, this.path, this));
+      Logger.debug(`Queued ${nextType} enemy deployed`);
       return true;
     }
 
@@ -667,6 +787,19 @@ export class GameState {
     ctx.stroke();
     ctx.lineWidth = 1;
 
+    if (this.freezePulseArea) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(this.freezePulseArea.x, this.freezePulseArea.y, this.freezePulseArea.radius, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.15)';
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      ctx.lineWidth = 1;
+    }
+
     this.towers.forEach((tower) => tower.draw(ctx, this));
     this.enemies.forEach((enemy) => enemy.draw(ctx, this));
     this.projectiles.forEach((proj) => proj.draw(ctx));
@@ -723,45 +856,24 @@ export class GameState {
     if (livesEl) livesEl.textContent = this.lives;
     const waveEl = this.document?.getElementById('wave');
     if (waveEl) waveEl.textContent = this.wave;
-
-    const enemyBudgetEl = this.document?.getElementById('enemyBudget');
-    if (enemyBudgetEl) enemyBudgetEl.textContent = Math.floor(this.enemyBudget);
-    const enemyQueueEl = this.document?.getElementById('enemyQueueCount');
-    if (enemyQueueEl) enemyQueueEl.textContent = this.waveEnemyQueued;
-    const enemyQueueLimitEl = this.document?.getElementById('enemyQueueLimit');
-    if (enemyQueueLimitEl) enemyQueueLimitEl.textContent = this.waveEnemyCap;
-    const enemyQueueLengthEl = this.document?.getElementById('enemyQueueLength');
-    if (enemyQueueLengthEl) enemyQueueLengthEl.textContent = this.enemyQueue.length;
-
-    const autoWaveStatus = this.document?.getElementById('enemyAutoWaveStatus');
-    if (autoWaveStatus) {
-      const remaining = Math.max(0, (AUTO_WAVE_CONFIG.cooldownMs - (this.time - this.enemyAutoWave.lastUsedAt)) / 1000);
-      autoWaveStatus.textContent = remaining > 0 ? `${remaining.toFixed(1)}s` : 'Ready';
-      autoWaveStatus.classList.toggle('cooldown', remaining > 0);
+    const waveBountyEl = this.document?.getElementById('waveBounty');
+    if (waveBountyEl) waveBountyEl.textContent = `$${getWaveBounty(this.wave)}`;
+    const comboEl = this.document?.getElementById('comboMultiplier');
+    if (comboEl) comboEl.textContent = `x${this.comboMultiplier.toFixed(2)}`;
+    const comboCountEl = this.document?.getElementById('comboCount');
+    if (comboCountEl) comboCountEl.textContent = this.comboCount;
+    const supportBonusEl = this.document?.getElementById('supportBonus');
+    if (supportBonusEl) supportBonusEl.textContent = `$${this.lastSupportReward}`;
+    if (this.mathTimerEl && this.mathDeadline) {
+      const remaining = Math.max(0, Math.ceil((this.mathDeadline - this.time) / 1000));
+      this.mathTimerEl.textContent = `${remaining}s`;
     }
-
-    const waveTimerEl = this.document?.getElementById('enemyWaveTimer');
-    if (waveTimerEl) {
-      const remaining = Math.max(0, (this.waveDurationMs - (this.time - this.waveStartTime)) / 1000);
-      waveTimerEl.textContent = `${remaining.toFixed(1)}s`;
-      waveTimerEl.classList.toggle('cooldown', remaining <= 5);
-    }
-
-    const upgradeList = this.document?.getElementById('enemyUpgradeList');
-    if (upgradeList) {
-      Object.entries(ENEMY_UPGRADES).forEach(([id, details]) => {
-        const card = upgradeList.querySelector(`[data-upgrade-id="${id}"]`);
-        if (!card) return;
-        const levelSpan = card.querySelector('[data-role="level"]');
-        const costSpan = card.querySelector('[data-role="cost"]');
-        const level = this.enemyUpgrades[id] || 0;
-        if (levelSpan) levelSpan.textContent = `Lvl ${level}`;
-        if (costSpan) {
-          const nextCost = details.costs?.[level];
-          costSpan.textContent = Number.isFinite(nextCost) ? `$${nextCost}` : 'Max';
-        }
-      });
-    }
+    const waveTotalEl = this.document?.getElementById('enemyQueueLimit');
+    if (waveTotalEl) waveTotalEl.textContent = this.waveTotalCount;
+    const waveQueuedEl = this.document?.getElementById('enemyQueueLength');
+    if (waveQueuedEl) waveQueuedEl.textContent = this.waveQueue.length;
+    const waveSpawnedEl = this.document?.getElementById('enemyQueueCount');
+    if (waveSpawnedEl) waveSpawnedEl.textContent = Math.max(0, this.waveTotalCount - this.waveQueue.length);
 
     Object.keys(CONFIG.TOWER_TYPES).forEach((typeKey) => {
       const button = this.document?.querySelector(`#towerSelection button[data-tower-id="${typeKey}"]`);
@@ -791,19 +903,41 @@ export class GameState {
       button.disabled = !unlocked || this.money < currentCost;
     });
 
-    const enemyKeyList = this.document?.getElementById('enemyKeyList');
-    if (enemyKeyList) {
-      enemyKeyList.querySelectorAll('[data-enemy-type]').forEach((card) => {
-        const type = card.dataset.enemyType;
-        const costSpan = card.querySelector('[data-role="cost"]');
-        const minWave = Number(card.dataset.minWave || 1);
-        const locked = this.wave < minWave || this.waveEnemyQueued >= this.waveEnemyCap || this.waveExpired;
-        card.classList.toggle('locked', locked);
-        if (type && costSpan) {
-          costSpan.textContent = this.wave < minWave ? `Wave ${minWave}` : `$${this.getEnemyPurchaseCost(type)}`;
-        }
-      });
+    Object.keys(this.powerups).forEach((type) => {
+      const buttonId = `boost${type.charAt(0).toUpperCase() + type.slice(1)}`;
+      const button = this.document?.getElementById(buttonId);
+      if (!button) return;
+      const powerup = this.powerups[type];
+      const costElement = button.querySelector('.powerup-cost');
+      const countElement = button.querySelector('.powerup-count');
+      const cost = type === 'economy'
+        ? getEconomyCost(powerup.count)
+        : getUpgradeCost(powerup.count);
+      if (costElement) costElement.textContent = `$${cost}`;
+      if (countElement) countElement.textContent = `${powerup.count}`;
+      button.disabled = this.money < cost;
+    });
+
+    const screenBurstButton = this.document?.getElementById('screenBurst');
+    if (screenBurstButton) {
+      const cost = getScreenBurstCost(this.specials.screenBurst.count);
+      const costEl = screenBurstButton.querySelector('.powerup-cost');
+      const countEl = screenBurstButton.querySelector('.powerup-count');
+      if (costEl) costEl.textContent = `$${cost}`;
+      if (countEl) countEl.textContent = `${this.specials.screenBurst.count}`;
+      screenBurstButton.disabled = this.money < cost;
     }
+
+    const freezePulseButton = this.document?.getElementById('freezePulse');
+    if (freezePulseButton) {
+      const cost = getFreezePulseCost(this.specials.freezePulse.count);
+      const costEl = freezePulseButton.querySelector('.powerup-cost');
+      const countEl = freezePulseButton.querySelector('.powerup-count');
+      if (costEl) costEl.textContent = `$${cost}`;
+      if (countEl) countEl.textContent = this.specials.freezePulse.armed ? 'Armed' : `${this.specials.freezePulse.count}`;
+      freezePulseButton.disabled = this.specials.freezePulse.armed || this.money < cost;
+    }
+
   }
 
   displayPoof(x, y) {
@@ -826,185 +960,18 @@ export class GameState {
     });
   }
 
-  getEnemyPurchaseCost(type) {
-    const enemyConfig = CONFIG.ENEMY_TYPES[type];
-    if (!enemyConfig) return 0;
-    return Math.ceil(enemyConfig.cost * this.enemyCostModifier);
-  }
-
-  getEnemyWaveLimit(type) {
-    const enemyConfig = CONFIG.ENEMY_TYPES[type];
-    if (!enemyConfig) return Infinity;
-    const base = enemyConfig.maxPerWaveBase ?? Infinity;
-    if (!Number.isFinite(base)) return Infinity;
-    const growth = enemyConfig.maxPerWaveGrowth ?? 1;
-    const effectiveWave = Math.max(0, this.wave - enemyConfig.minWave);
-    return Math.max(0, Math.ceil(base * Math.pow(growth, effectiveWave)));
-  }
-
-  resetEnemyWaveCounts() {
-    this.enemyWaveCounts = {};
-    this.maxEnemiesPerWave = 0;
-    this.waveEnemyQueued = 0;
-    this.waveExpired = false;
-    this.waveStartTime = this.time;
-    this.waveActive = false;
-  }
-
   getTowerCost(towerId) {
     const config = CONFIG.TOWER_TYPES[towerId.toUpperCase()];
     if (!config) return Infinity;
     return Math.ceil(config.cost * this.towerCostModifier);
   }
 
-  enqueueEnemyByType(type) {
-    if (!CONFIG.ENEMY_TYPES[type]) return false;
-    if (this.waveExpired) {
-      Logger.warn('Wave has expired');
-      return false;
-    }
-    const config = CONFIG.ENEMY_TYPES[type];
-    if (this.wave < config.minWave) {
-      Logger.warn(`${type} unavailable until wave ${config.minWave}`);
-      return false;
-    }
-    if (this.enemyQueue.length >= this.enemyQueueLimit) {
-      Logger.warn('Enemy queue is full');
-      return false;
-    }
-    const limit = this.getEnemyWaveLimit(type);
-    const projectedCount = (this.enemyWaveCounts[type] || 0) + 1;
-    if (projectedCount > limit) {
-      Logger.warn(`Reached per-wave limit for ${type}`);
-      return false;
-    }
-    if (this.waveEnemyQueued >= this.waveEnemyCap) {
-      Logger.warn('Reached wave enemy cap');
-      return false;
-    }
-    const cost = this.getEnemyPurchaseCost(type);
-    if (this.enemyBudget < cost) {
-      Logger.warn('Enemy player lacks sufficient budget');
-      return false;
-    }
-    this.enemyBudget -= cost;
-    this.enemyQueue.push({ type, addedAt: this.time });
-    this.enemyWaveCounts[type] = projectedCount;
-    this.maxEnemiesPerWave += 1;
-    this.waveEnemyQueued += 1;
-    this.waveActive = true;
-    Logger.info(`Enemy player queued ${type}`);
-    return true;
-  }
-
-  applyEnemyUpgrade(upgradeId) {
-    const upgrade = ENEMY_UPGRADES[upgradeId];
-    if (!upgrade) return false;
-    const currentLevel = this.enemyUpgrades[upgradeId] || 0;
-    const maxLevel = upgrade.maxLevel ?? (Array.isArray(upgrade.costs) ? upgrade.costs.length : 0);
-    if (maxLevel && currentLevel >= maxLevel) {
-      Logger.warn(`${upgrade.label} upgrade is maxed out`);
-      return false;
-    }
-    const cost = upgrade.costs?.[currentLevel];
-    if (!Number.isFinite(cost)) {
-      Logger.warn('No further upgrade cost defined');
-      return false;
-    }
-    if (this.enemyBudget < cost) {
-      Logger.warn('Enemy player lacks sufficient budget');
-      return false;
-    }
-    this.enemyBudget -= cost;
-    const previousMultiplier = currentLevel === 0 ? 1 : upgrade.multipliers?.[currentLevel - 1] ?? 1;
-    const nextMultiplier = upgrade.multipliers?.[currentLevel] ?? previousMultiplier;
-    const multiplierStep = previousMultiplier > 0 ? nextMultiplier / previousMultiplier : nextMultiplier;
-    switch (upgradeId) {
-      case 'speed':
-        this.enemyModifiers.speed *= multiplierStep;
-        break;
-      case 'health':
-        this.enemyModifiers.health *= multiplierStep;
-        break;
-      default:
-        break;
-    }
-    const previousInflation = currentLevel === 0 ? 1 : upgrade.inflation?.[currentLevel - 1] ?? 1;
-    const nextInflation = upgrade.inflation?.[currentLevel] ?? previousInflation;
-    const inflationStep = previousInflation > 0 ? nextInflation / previousInflation : nextInflation;
-    if (inflationStep > 0) {
-      this.enemyCostModifier *= inflationStep;
-    }
-    this.enemyUpgrades[upgradeId] = currentLevel + 1;
-    Logger.info(`Enemy player upgraded ${upgrade.label} to level ${this.enemyUpgrades[upgradeId]}`);
-    return true;
-  }
-
-  triggerEnemyAutoWave() {
-    const payload = AUTO_WAVE_CONFIG.payload || [];
-    if (!payload.length) return false;
-    if (this.waveExpired) return false;
-    if (this.time - this.enemyAutoWave.lastUsedAt < AUTO_WAVE_CONFIG.cooldownMs) {
-      return false;
-    }
-    const queued = [];
-    const provisionalCounts = {};
-    let projectedQueue = this.enemyQueue.length;
-    payload.forEach((type) => {
-      const config = CONFIG.ENEMY_TYPES[type];
-      if (!config) return;
-      if (this.wave < config.minWave) return;
-      if (this.waveEnemyQueued + queued.length >= this.waveEnemyCap) return;
-      const limit = this.getEnemyWaveLimit(type);
-      const current = (this.enemyWaveCounts[type] || 0) + (provisionalCounts[type] || 0);
-      if (current >= limit) return;
-      if (projectedQueue >= this.enemyQueueLimit) return;
-      provisionalCounts[type] = (provisionalCounts[type] || 0) + 1;
-      projectedQueue += 1;
-      queued.push(type);
-    });
-    if (!queued.length) {
-      Logger.warn('Auto wave payload unavailable');
-      return false;
-    }
-    if (this.enemyBudget < AUTO_WAVE_CONFIG.cost) {
-      Logger.warn('Enemy player lacks sufficient budget');
-      return false;
-    }
-    this.enemyBudget -= AUTO_WAVE_CONFIG.cost;
-    queued.forEach((type) => {
-      this.enemyQueue.push({ type, addedAt: this.time, source: 'auto' });
-      this.enemyWaveCounts[type] = (this.enemyWaveCounts[type] || 0) + 1;
-    });
-    this.maxEnemiesPerWave += queued.length;
-    this.waveEnemyQueued += queued.length;
-    this.waveActive = true;
-    this.enemyAutoWave.lastUsedAt = this.time;
-    Logger.info('Enemy player triggered auto wave');
-    return true;
-  }
-
   advanceWaveManually() {
     if (this.gameOver) return false;
-    const hadOpposition = this.enemies.length > 0 || this.enemyQueue.length > 0 || this.waveActive;
-    this.enemies = [];
-    this.enemyQueue = [];
-    this.spawnAccumulator = 0;
-    this.enemiesSpawned = this.maxEnemiesPerWave;
-    this.waveEnemyQueued = Math.max(this.waveEnemyQueued, this.maxEnemiesPerWave);
-    this.waveExpired = true;
-    this.waveActive = true;
+    const hadOpposition = this.enemies.length > 0 || this.waveQueue.length > 0 || this.waveActive;
+    this.completeWave();
     Logger.info('Wave manually advanced by players');
     return hadOpposition;
-  }
-
-  updateEnemyEconomy() {
-    const incomeCap = ENEMY_INCOME_CONFIG.capWave;
-    const incomeActive = (!incomeCap || this.wave < incomeCap) && this.enemyIncomeRate > 0;
-    if (incomeActive) {
-      this.enemyBudget += this.enemyIncomeRate * (this.deltaTime / 1000);
-    }
-    if (this.enemyBudget < 0) this.enemyBudget = 0;
   }
 }
 

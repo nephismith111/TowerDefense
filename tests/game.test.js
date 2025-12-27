@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONFIG, Enemy, Projectile, Tower, createGame, setGame } from '../src/game.js';
+import { getEnemyScaling } from '../src/domain/wave-planner.js';
 
 const buildDom = () => {
     document.body.innerHTML = `
@@ -109,11 +110,11 @@ describe('Enemy scaling', () => {
         setGame({ wave: 3, deltaTime: 16, speedMultiplier: 1, enemies: [] });
         const enemy = new Enemy('standard', CONFIG.DEFAULT_PATH_POINTS);
         const base = CONFIG.ENEMY_TYPES.STANDARD;
-        const multiplier = Math.pow(CONFIG.WAVE_INCREASE_RATE, 2);
+        const scaling = getEnemyScaling(3);
 
-        expect(enemy.health).toBeCloseTo(base.health * multiplier);
-        expect(enemy.speed).toBeCloseTo(base.speed * multiplier);
-        expect(enemy.value).toBeCloseTo(base.value * multiplier);
+        expect(enemy.health).toBeCloseTo(base.health * scaling.healthMultiplier);
+        expect(enemy.speed).toBeCloseTo(base.speed * scaling.speedMultiplier);
+        expect(enemy.value).toBeCloseTo(base.value * scaling.healthMultiplier);
     });
 });
 
@@ -173,42 +174,6 @@ describe('Tower targeting', () => {
 
         const targets = tower.findTargets(enemies);
         expect(targets).toHaveLength(3);
-    });
-});
-
-describe('Enemy multiplayer controls', () => {
-    beforeEach(() => {
-        buildDom();
-    });
-
-    it('spends budget when queueing enemies', () => {
-        const game = createGame({ documentRef: document });
-        game.enemyBudget = 1000;
-        const initialBudget = game.enemyBudget;
-        const success = game.enqueueEnemyByType('STANDARD');
-        expect(success).toBe(true);
-        expect(game.enemyQueue.length).toBe(1);
-        expect(game.enemyBudget).toBeLessThan(initialBudget);
-    });
-
-    it('applies speed upgrade and increases modifier', () => {
-        const game = createGame({ documentRef: document });
-        game.enemyBudget = 1000;
-        const success = game.applyEnemyUpgrade('speed');
-        expect(success).toBe(true);
-        expect(game.enemyModifiers.speed).toBeGreaterThan(1);
-    });
-
-    it('deploys queued enemies before random selection', () => {
-        const game = createGame({ documentRef: document });
-        game.enemyBudget = 1000;
-        game.wave = 4;
-        game.enqueueEnemyByType('FAST');
-        const spawnedBefore = game.enemies.length;
-        game.spawnEnemy();
-        expect(game.enemies.length).toBe(spawnedBefore + 1);
-        expect(game.enemyQueue.length).toBe(0);
-        expect(game.enemies[spawnedBefore].id).toBe('fast');
     });
 });
 

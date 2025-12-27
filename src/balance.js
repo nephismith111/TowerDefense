@@ -1,62 +1,73 @@
-export const INCOME_SETTINGS = {
-  capWave: 15,
-  enemyIncomePerSecond: 12,
-  enemyPerWaveGrowth: 1.12
+export const WAVE_BOUNTY = {
+  perWave: 1000
 };
 
-export const ENEMY_ESCAPE_BONUS = 1.02;
-
-export const DEFENDER_BOUNTY = {
-  base: 120,
-  perWave: 35
+export const UPGRADE_SETTINGS = {
+  baseCost: 100,
+  costGrowth: 0.15,
+  effectStep: 0.10
 };
 
-export const TOWER_UPGRADES = {
-  rate: {
-    label: 'Rate',
-    costs: [600, 2200, 7000, 20000, 50000],
-    multipliers: [1.35, 1.8, 2.4, 3.2, 4.2],
-    inflation: [1.10, 1.18, 1.28, 1.40, 1.55]
+export const ECONOMY_UPGRADE = {
+  baseCost: 100,
+  costGrowth: 0.15,
+  effectStep: 0.10
+};
+
+export const COMBO_SETTINGS = {
+  promptIntervalMs: 10000,
+  growthStep: 0.01,
+  resetOnWave: true
+};
+
+export const SUPPORT_INCOME_SETTINGS = {
+  baseReward: 20,
+  rewardStep: 0
+};
+
+export const SPECIAL_SETTINGS = {
+  screenBurst: {
+    baseCost: 300,
+    costGrowth: 0.10,
+    baseDamage: 500,
+    damageGrowth: 0.10
   },
-  range: {
-    label: 'Range',
-    costs: [550, 2000, 6500, 19000, 42000],
-    multipliers: [1.25, 1.6, 2.1, 2.75, 3.4],
-    inflation: [1.08, 1.16, 1.26, 1.36, 1.50]
-  },
-  power: {
-    label: 'Power',
-    costs: [700, 2600, 8200, 24000, 60000],
-    multipliers: [1.5, 2.2, 3.1, 4.3, 5.6],
-    inflation: [1.12, 1.22, 1.34, 1.48, 1.65]
-  },
-  velocity: {
-    label: 'Velocity',
-    costs: [480, 1800, 5200, 15000, 36000],
-    multipliers: [1.3, 1.75, 2.3, 3.0, 3.8],
-    inflation: [1.07, 1.15, 1.24, 1.34, 1.46]
+  freezePulse: {
+    baseCost: 350,
+    costGrowth: 0.10,
+    durationMs: 10000,
+    radius: 180
   }
 };
 
-export const ENEMY_UPGRADE_TIERS = {
-  speed: {
-    label: 'Speed',
-    costs: [500, 2000, 7000, 22000, 60000],
-    multipliers: [1.4, 1.9, 2.5, 3.2, 4.0],
-    inflation: [1.12, 1.22, 1.34, 1.48, 1.65]
-  },
-  health: {
-    label: 'Health',
-    costs: [650, 2300, 7800, 24000, 65000],
-    multipliers: [1.45, 2.1, 2.9, 3.8, 4.8],
-    inflation: [1.14, 1.26, 1.38, 1.52, 1.70]
-  }
+export const WAVE_SETTINGS = {
+  baseCount: 40,
+  growthRate: 1.2,
+  maxCount: 100
 };
 
-export const HAILSTORM_CONFIG = {
-  key: 'h',
-  baseCost: 600,
-  costMultiplier: 10,
-  cooldownMs: 8000,
-  damageRatio: 0.2
+export const ENEMY_SCALING = {
+  healthPerWave: 0.15,
+  speedPerWave: 0.10
+};
+
+export const BOSS_SETTINGS = {
+  type: 'DESTROYER',
+  startWave: 7,
+  perWave: 1
+};
+
+export const WAVE_MIX_WEIGHTS = {
+  1: { STANDARD: 80, SLOW_TANK: 20 },
+  2: { STANDARD: 70, SLOW_TANK: 20, SHIELDED: 10 },
+  3: { STANDARD: 55, SLOW_TANK: 20, SHIELDED: 10, FAST: 10, SPLITTER: 5 },
+  4: { STANDARD: 45, SLOW_TANK: 18, SHIELDED: 10, FAST: 12, SPLITTER: 8, STUNNER: 4, HEALER: 3 },
+  5: { STANDARD: 38, SLOW_TANK: 16, SHIELDED: 10, FAST: 14, SPLITTER: 8, STUNNER: 6, HEALER: 4, REGENERATOR: 4 },
+  6: { STANDARD: 32, SLOW_TANK: 14, SHIELDED: 10, FAST: 16, SPLITTER: 10, STUNNER: 7, HEALER: 6, REGENERATOR: 5 },
+  7: { STANDARD: 28, SLOW_TANK: 12, SHIELDED: 10, FAST: 18, SPLITTER: 12, STUNNER: 8, HEALER: 6, REGENERATOR: 6 },
+  8: { STANDARD: 24, SLOW_TANK: 10, SHIELDED: 10, FAST: 20, SPLITTER: 12, STUNNER: 10, HEALER: 7, REGENERATOR: 7 },
+  9: { STANDARD: 22, SLOW_TANK: 10, SHIELDED: 9, FAST: 20, SPLITTER: 13, STUNNER: 10, HEALER: 8, REGENERATOR: 8 },
+  10: { STANDARD: 20, SLOW_TANK: 9, SHIELDED: 9, FAST: 21, SPLITTER: 13, STUNNER: 11, HEALER: 8, REGENERATOR: 9 },
+  11: { STANDARD: 18, SLOW_TANK: 8, SHIELDED: 9, FAST: 22, SPLITTER: 13, STUNNER: 11, HEALER: 9, REGENERATOR: 10 },
+  12: { STANDARD: 16, SLOW_TANK: 7, SHIELDED: 9, FAST: 22, SPLITTER: 14, STUNNER: 12, HEALER: 10, REGENERATOR: 10 }
 };

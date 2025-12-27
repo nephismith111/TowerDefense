@@ -2,6 +2,7 @@ import { CONFIG } from '../config.js';
 import { Logger } from '../core/logger.js';
 import { getGame } from '../state/global-game.js';
 import { createStripedPattern, adjustColor } from '../utils/graphics.js';
+import { getEnemyScaling } from '../domain/wave-planner.js';
 
 const HEAL_RADIUS = 50;
 
@@ -15,16 +16,16 @@ export class Enemy {
 
     const context = game || getGame();
     const wave = context?.wave ?? 1;
-    const scale = Math.pow(CONFIG.WAVE_INCREASE_RATE, wave - 1);
+    const scaling = getEnemyScaling(wave);
 
     Object.assign(this, config);
     this.path = path;
     this.pathIndex = 0;
     this.x = path[0].x;
     this.y = path[0].y;
-    this.health = this.maxHealth = config.health * scale;
-    this.speed = config.speed * scale;
-    this.value = config.value * scale;
+    this.health = this.maxHealth = config.health * scaling.healthMultiplier;
+    this.speed = config.speed * scaling.speedMultiplier;
+    this.value = config.value * scaling.healthMultiplier;
     this.currentSpeed = this.speed;
     this.slowEffect = 1;
     this.slowDuration = 0;
@@ -34,16 +35,6 @@ export class Enemy {
 
     if (this.special === 'shield') {
       this.shield = config.shield;
-    }
-
-    const modifiers = game?.enemyModifiers || {};
-    if (modifiers.health && modifiers.health !== 1) {
-      this.maxHealth *= modifiers.health;
-      this.health = this.maxHealth;
-    }
-    if (modifiers.speed && modifiers.speed !== 1) {
-      this.speed *= modifiers.speed;
-      this.currentSpeed = this.speed;
     }
 
     this.pattern = null;

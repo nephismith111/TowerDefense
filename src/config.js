@@ -1,10 +1,10 @@
 import { generateOrthogonalPath } from './utils/path.js';
 
 const GRID_SIZE = 40;
-const INITIAL_MONEY = 1200;
+const INITIAL_MONEY = 500;
 const INITIAL_LIVES = 20;
-const CANVAS_WIDTH = 800;
-const CANVAS_HEIGHT = 600;
+const CANVAS_WIDTH = 1040;
+const CANVAS_HEIGHT = 780;
 const ENEMY_SPAWN_INTERVAL = 300;
 const MAX_ENEMIES_PER_WAVE = 70;
 const WAVE_INCREASE_RATE = 1.350;
@@ -260,20 +260,6 @@ export const CONFIG = {
             maxPerWaveBase: 4,
             maxPerWaveGrowth: 1.15,
             special: 'regenerate'
-        },
-        INVISIBLE: {
-            id: 'invisible',
-            speed: 1.2,
-            health: 30,
-            value: 35,
-            cost: 90,
-            color: '#ffffff',
-            size: 10,
-            description: 'Stealth Unit',
-            minWave: 4,
-            maxPerWaveBase: 4,
-            maxPerWaveGrowth: 1.15,
-            special: 'invisible'
         },
         HEALER: {
             id: 'healer',
