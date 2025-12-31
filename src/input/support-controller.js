@@ -6,7 +6,10 @@ let attachedDocument = null;
 const isTextInput = (target) => {
   if (!target) return false;
   const tag = target.tagName?.toLowerCase();
-  return tag === 'input' || tag === 'textarea' || target.isContentEditable;
+  if (tag === 'input' || tag === 'textarea') {
+    return !target.hasAttribute('readonly');
+  }
+  return target.isContentEditable;
 };
 
 const handleKeyDown = (event) => {

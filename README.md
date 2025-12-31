@@ -30,7 +30,7 @@ The entry point remains `index.html`, which bootstraps `src/main.js`. The game s
 - The support player solves timed math prompts to earn bonus income and build a combo multiplier
 - Combo multiplier applies only to passive income (money towers + support rewards), resets each wave, and drops to zero on a miss or late answer
 - Waves auto-advance when the queue and field are empty; a **Go** button allows manual early advance at any time
-- Support hotkeys: `Q` power, `W` rate, `E` range, `R` velocity, `T` economy, `A` screen burst, `D` freeze pulse
+- Support hotkeys: `A` power, `S` rate, `D` range, `F` velocity, `G` economy, `H` screen burst, `J` freeze pulse
 
 ## Wave Model
 - Enemy counts ramp quickly to a fixed cap (ex: 40 base, 100 max) and then hold near the cap

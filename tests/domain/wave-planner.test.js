@@ -29,11 +29,11 @@ describe('wave planner', () => {
 
   it('scales enemy health and speed per wave', () => {
     const wave2 = getEnemyScaling(2);
-    expect(wave2.healthMultiplier).toBeCloseTo(1.15, 5);
+    expect(wave2.healthMultiplier).toBeCloseTo(1.2, 5);
     expect(wave2.speedMultiplier).toBeCloseTo(1.1, 5);
 
     const wave3 = getEnemyScaling(3);
-    expect(wave3.healthMultiplier).toBeCloseTo(1.15 * 1.15, 5);
+    expect(wave3.healthMultiplier).toBeCloseTo(1.2 * 1.2, 5);
     expect(wave3.speedMultiplier).toBeCloseTo(1.1 * 1.1, 5);
   });
 

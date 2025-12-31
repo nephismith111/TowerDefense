@@ -5,7 +5,7 @@ import { COMBO_SETTINGS, SUPPORT_INCOME_SETTINGS } from '../../src/balance.js';
 describe('combo', () => {
   it('scales combo multiplier by growth step', () => {
     expect(getComboMultiplier(0)).toBe(1);
-    expect(getComboMultiplier(2)).toBe(1 + 2 * COMBO_SETTINGS.growthStep);
+    expect(getComboMultiplier(2)).toBeCloseTo(Math.pow(1 + COMBO_SETTINGS.growthStep, 2), 6);
   });
 
   it('scales support rewards by combo and wave', () => {

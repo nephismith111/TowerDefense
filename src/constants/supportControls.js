@@ -1,12 +1,12 @@
 export const SUPPORT_UPGRADE_KEYS = {
-  q: 'power',
-  w: 'rate',
-  e: 'range',
-  r: 'velocity',
-  t: 'economy'
+  a: 'power',
+  s: 'rate',
+  d: 'range',
+  f: 'velocity',
+  g: 'economy'
 };
 
 export const SUPPORT_SPECIAL_KEYS = {
-  a: 'screenBurst',
-  d: 'freezePulse'
+  h: 'screenBurst',
+  j: 'freezePulse'
 };

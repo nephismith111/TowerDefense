@@ -84,7 +84,7 @@ export const CONFIG = {
             name: 'Sniper',
             description: 'Long range, high damage',
             maxCount: 1000,
-            minWave: 2
+            minWave: 1
         },
         SPLASH: {
             id: 'splash',
@@ -97,7 +97,7 @@ export const CONFIG = {
             special: 'splash',
             description: 'Area damage',
             maxCount: 40,
-            minWave: 3
+            minWave: 1
         },
         SLOW: {
             id: 'slow',
@@ -110,7 +110,7 @@ export const CONFIG = {
             special: 'slow',
             description: 'Slows enemies',
             maxCount: 400,
-            minWave: 2
+            minWave: 1
         },
         FREEZE: {
             id: 'freeze',
@@ -123,7 +123,7 @@ export const CONFIG = {
             special: 'freeze',
             description: 'Temporarily freezes',
             maxCount: 300,
-            minWave: 4,
+            minWave: 1,
             style: {
                 border: '2px solid #00cccc',
                 shadow: '0 0 15px rgba(0, 255, 255, 0.6)'
@@ -140,7 +140,7 @@ export const CONFIG = {
             special: 'tax',
             description: 'Drains over time',
             maxCount: 400,
-            minWave: 4
+            minWave: 1
         },
         SPREADSHOT: {
             id: 'spreadshot',
@@ -153,7 +153,7 @@ export const CONFIG = {
             special: 'spread',
             description: 'Hits multiple targets',
             maxCount: 300,
-            minWave: 5
+            minWave: 1
         },
         LASER: {
             id: 'laser',
@@ -166,7 +166,7 @@ export const CONFIG = {
             special: 'laser',
             description: 'Continuous damage',
             maxCount: 300,
-            minWave: 5,
+            minWave: 1,
             style: {
                 border: '2px solid #cccccc',
                 shadow: '0 0 20px rgba(255, 255, 255, 0.8)'
@@ -183,7 +183,7 @@ export const CONFIG = {
             special: 'money',
             description: 'Generates income',
             maxCount: 120,
-            minWave: 3
+            minWave: 1
         }
     },
 

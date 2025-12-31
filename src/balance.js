@@ -1,24 +1,35 @@
 export const WAVE_BOUNTY = {
-  perWave: 1000
+  perWave: 500
 };
 
 export const UPGRADE_SETTINGS = {
   baseCost: 100,
-  costGrowth: 0.15,
+  costGrowth: 0.30,
   effectStep: 0.10
 };
 
 export const ECONOMY_UPGRADE = {
-  baseCost: 100,
-  costGrowth: 0.15,
+  baseCost: 200,
+  costGrowth: 0.30,
   effectStep: 0.10
+};
+
+export const MONEY_CAP = {
+  base: 5000,
+  perEconomyUpgrade: 1500
 };
 
 export const COMBO_SETTINGS = {
   promptIntervalMs: 10000,
-  growthStep: 0.01,
+  growthStep: 0.15,
   resetOnWave: true
 };
+
+export const MATH_DIFFICULTY_OPTIONS = [
+  { id: 'single', label: 'Single Digit (+/-)', range: [0, 9], ops: ['+', '-'] },
+  { id: 'double', label: 'Double Digit (+/-)', range: [10, 99], ops: ['+', '-'] },
+  { id: 'mix', label: 'Mixed +/-, x (1-12)', range: [1, 12], ops: ['+', '-', 'x'] }
+];
 
 export const SUPPORT_INCOME_SETTINGS = {
   baseReward: 20,
@@ -27,14 +38,14 @@ export const SUPPORT_INCOME_SETTINGS = {
 
 export const SPECIAL_SETTINGS = {
   screenBurst: {
-    baseCost: 300,
-    costGrowth: 0.10,
+    baseCost: 100,
+    costGrowth: 1.0,
     baseDamage: 500,
     damageGrowth: 0.10
   },
   freezePulse: {
-    baseCost: 350,
-    costGrowth: 0.10,
+    baseCost: 100,
+    costGrowth: 1.0,
     durationMs: 10000,
     radius: 180
   }
@@ -47,7 +58,7 @@ export const WAVE_SETTINGS = {
 };
 
 export const ENEMY_SCALING = {
-  healthPerWave: 0.15,
+  healthPerWave: 0.20,
   speedPerWave: 0.10
 };
 
@@ -64,10 +75,10 @@ export const WAVE_MIX_WEIGHTS = {
   4: { STANDARD: 45, SLOW_TANK: 18, SHIELDED: 10, FAST: 12, SPLITTER: 8, STUNNER: 4, HEALER: 3 },
   5: { STANDARD: 38, SLOW_TANK: 16, SHIELDED: 10, FAST: 14, SPLITTER: 8, STUNNER: 6, HEALER: 4, REGENERATOR: 4 },
   6: { STANDARD: 32, SLOW_TANK: 14, SHIELDED: 10, FAST: 16, SPLITTER: 10, STUNNER: 7, HEALER: 6, REGENERATOR: 5 },
-  7: { STANDARD: 28, SLOW_TANK: 12, SHIELDED: 10, FAST: 18, SPLITTER: 12, STUNNER: 8, HEALER: 6, REGENERATOR: 6 },
-  8: { STANDARD: 24, SLOW_TANK: 10, SHIELDED: 10, FAST: 20, SPLITTER: 12, STUNNER: 10, HEALER: 7, REGENERATOR: 7 },
-  9: { STANDARD: 22, SLOW_TANK: 10, SHIELDED: 9, FAST: 20, SPLITTER: 13, STUNNER: 10, HEALER: 8, REGENERATOR: 8 },
-  10: { STANDARD: 20, SLOW_TANK: 9, SHIELDED: 9, FAST: 21, SPLITTER: 13, STUNNER: 11, HEALER: 8, REGENERATOR: 9 },
-  11: { STANDARD: 18, SLOW_TANK: 8, SHIELDED: 9, FAST: 22, SPLITTER: 13, STUNNER: 11, HEALER: 9, REGENERATOR: 10 },
-  12: { STANDARD: 16, SLOW_TANK: 7, SHIELDED: 9, FAST: 22, SPLITTER: 14, STUNNER: 12, HEALER: 10, REGENERATOR: 10 }
+  7: { STANDARD: 28, SLOW_TANK: 12, SHIELDED: 10, FAST: 18, SPLITTER: 12, STUNNER: 8, HEALER: 6, REGENERATOR: 6, BOMBER: 2 },
+  8: { STANDARD: 24, SLOW_TANK: 10, SHIELDED: 10, FAST: 20, SPLITTER: 12, STUNNER: 10, HEALER: 7, REGENERATOR: 7, BOMBER: 2 },
+  9: { STANDARD: 22, SLOW_TANK: 10, SHIELDED: 9, FAST: 20, SPLITTER: 13, STUNNER: 10, HEALER: 8, REGENERATOR: 8, BOMBER: 3 },
+  10: { STANDARD: 20, SLOW_TANK: 9, SHIELDED: 9, FAST: 21, SPLITTER: 13, STUNNER: 11, HEALER: 8, REGENERATOR: 9, BOMBER: 3 },
+  11: { STANDARD: 18, SLOW_TANK: 8, SHIELDED: 9, FAST: 22, SPLITTER: 13, STUNNER: 11, HEALER: 9, REGENERATOR: 10, BOMBER: 4 },
+  12: { STANDARD: 16, SLOW_TANK: 7, SHIELDED: 9, FAST: 22, SPLITTER: 14, STUNNER: 12, HEALER: 10, REGENERATOR: 10, BOMBER: 4 }
 };

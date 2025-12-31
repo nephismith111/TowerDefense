@@ -11,3 +11,4 @@
 - Added support math lane, combo tracking, economy upgrade, and specials scaffolding (screen burst + freeze pulse).
 - Removed versus-only control modules and legacy enemy economy constants.
 - Math lane now uses global digit capture (no focus/Enter required) with reward popups; support controls show key hints.
+- Specials now double in price per purchase (screen burst + freeze pulse).

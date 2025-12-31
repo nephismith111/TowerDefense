@@ -4,7 +4,7 @@ const normalizeCount = (count) => Math.max(0, Math.floor(Number(count) || 0));
 
 export const getComboMultiplier = (comboCount) => {
   const normalized = normalizeCount(comboCount);
-  return 1 + normalized * COMBO_SETTINGS.growthStep;
+  return Math.pow(1 + COMBO_SETTINGS.growthStep, normalized);
 };
 
 export const getSupportReward = (wave = 1) => {

@@ -41,9 +41,8 @@ export class Tower {
     if (this.special === 'money') {
       if (!this.lastGenerated || currentTime - this.lastGenerated >= MONEY_INTERVAL) {
         const comboMultiplier = context.comboMultiplier ?? 1;
-        const economyMultiplier = context.powerups?.economy?.multiplier ?? 1;
-        const reward = Math.round(20 * comboMultiplier * economyMultiplier);
-        context.money += reward;
+        const reward = Math.round(20 * comboMultiplier);
+        context.addMoney ? context.addMoney(reward) : (context.money += reward);
         this.lastGenerated = currentTime;
         Logger.debug(`Money Tower generated $${reward}`);
       }

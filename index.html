@@ -15,6 +15,9 @@
                         <span>Combo</span>
                         <strong id="comboMultiplier">x1.00</strong>
                     </div>
+                    <div class="stat-bar">
+                        <div class="stat-fill combo-fill" id="comboFill"></div>
+                    </div>
                     <div class="stat-line">
                         <span>Streak</span>
                         <strong id="comboCount">0</strong>
@@ -57,11 +60,17 @@
                     <h4>Builders</h4>
                     <div class="stat-line">
                         <span>💰 Money</span>
-                        <strong id="money">1200</strong>
+                        <strong id="money">500</strong>
+                    </div>
+                    <div class="stat-bar">
+                        <div class="stat-fill money-fill" id="moneyFill"></div>
                     </div>
                     <div class="stat-line">
                         <span>❤️ Lives</span>
                         <strong id="lives">20</strong>
+                    </div>
+                    <div class="stat-bar">
+                        <div class="stat-fill life-fill" id="lifeFill"></div>
                     </div>
                     <div class="stat-line">
                         <span>Wave Bounty</span>
@@ -77,39 +86,47 @@
                         <h3>Support</h3>
                         <div class="math-timer" id="mathTimer">10s</div>
                     </div>
+                    <label class="math-difficulty">
+                        <span>Difficulty</span>
+                        <select id="mathDifficulty">
+                            <option value="single">Single Digit (+/-)</option>
+                            <option value="double">Double Digit (+/-)</option>
+                            <option value="mix">Mixed +/-, x (1-12)</option>
+                        </select>
+                    </label>
                     <div class="math-prompt" id="mathPrompt">12 × 8</div>
                     <input id="mathAnswer" class="math-input" type="text" inputmode="numeric" placeholder="Type answer..." autocomplete="off" readonly />
                 </section>
                 <section class="support-upgrades">
                     <h3>Team Upgrades</h3>
                     <div class="powerups-container">
+                        <button id="boostPower" class="powerup-button" data-type="power">
+                            <span class="powerup-title">Power +10%</span>
+                            <span class="powerup-key">A</span>
+                            <span class="powerup-cost">$100</span>
+                            <span class="powerup-count">0</span>
+                        </button>
                         <button id="boostRate" class="powerup-button" data-type="rate">
                             <span class="powerup-title">Rate +10%</span>
-                            <span class="powerup-key">Q</span>
+                            <span class="powerup-key">S</span>
                             <span class="powerup-cost">$100</span>
                             <span class="powerup-count">0</span>
                         </button>
                         <button id="boostRange" class="powerup-button" data-type="range">
                             <span class="powerup-title">Range +10%</span>
-                            <span class="powerup-key">E</span>
-                            <span class="powerup-cost">$100</span>
-                            <span class="powerup-count">0</span>
-                        </button>
-                        <button id="boostPower" class="powerup-button" data-type="power">
-                            <span class="powerup-title">Power +10%</span>
-                            <span class="powerup-key">W</span>
+                            <span class="powerup-key">D</span>
                             <span class="powerup-cost">$100</span>
                             <span class="powerup-count">0</span>
                         </button>
                         <button id="boostVelocity" class="powerup-button" data-type="velocity">
                             <span class="powerup-title">Velocity +10%</span>
-                            <span class="powerup-key">R</span>
+                            <span class="powerup-key">F</span>
                             <span class="powerup-cost">$100</span>
                             <span class="powerup-count">0</span>
                         </button>
                         <button id="boostEconomy" class="powerup-button" data-type="economy">
                             <span class="powerup-title">Economy +10%</span>
-                            <span class="powerup-key">T</span>
+                            <span class="powerup-key">G</span>
                             <span class="powerup-cost">$100</span>
                             <span class="powerup-count">0</span>
                         </button>
@@ -120,14 +137,14 @@
                     <div class="powerups-container">
                         <button id="screenBurst" class="powerup-button" data-type="screen-burst">
                             <span class="powerup-title">Screen Burst</span>
-                            <span class="powerup-key">A</span>
-                            <span class="powerup-cost">$300</span>
+                            <span class="powerup-key">H</span>
+                            <span class="powerup-cost">$100</span>
                             <span class="powerup-count">0</span>
                         </button>
                         <button id="freezePulse" class="powerup-button" data-type="freeze-pulse">
                             <span class="powerup-title">Freeze Pulse</span>
-                            <span class="powerup-key">D</span>
-                            <span class="powerup-cost">$350</span>
+                            <span class="powerup-key">J</span>
+                            <span class="powerup-cost">$100</span>
                             <span class="powerup-count">0</span>
                         </button>
                     </div>

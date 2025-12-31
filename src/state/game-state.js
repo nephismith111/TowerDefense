@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js';
-import { COMBO_SETTINGS, SPECIAL_SETTINGS } from '../balance.js';
+import { COMBO_SETTINGS, SPECIAL_SETTINGS, MATH_DIFFICULTY_OPTIONS } from '../balance.js';
 import { Logger } from '../core/logger.js';
 import { Tower } from '../entities/tower.js';
 import { Enemy } from '../entities/enemy.js';
@@ -7,7 +7,7 @@ import { getGame, setGame } from './global-game.js';
 import { TEXTURES } from '../textures.js';
 import { createStripedPattern } from '../utils/graphics.js';
 import { buildWaveQueue } from '../domain/wave-planner.js';
-import { getWaveBounty } from '../domain/economy.js';
+import { getMoneyCap, getWaveBounty } from '../domain/economy.js';
 import { getEconomyCost, getEconomyMultiplier, getUpgradeCost, getUpgradeMultiplier } from '../domain/upgrade-planner.js';
 import { getComboMultiplier, getSupportReward } from '../domain/combo.js';
 import { getFreezePulseCost, getScreenBurstCost, getScreenBurstDamage } from '../domain/specials.js';
@@ -68,6 +68,8 @@ export class GameState {
     this.mathPromptEl = null;
     this.mathTimerEl = null;
     this.mathInputValue = '';
+    this.mathDifficulty = MATH_DIFFICULTY_OPTIONS[0]?.id || 'single';
+    this.mathDifficultySelect = null;
     this.specials = {
       screenBurst: { count: 0 },
       freezePulse: { count: 0, armed: false }
@@ -90,6 +92,8 @@ export class GameState {
     this.mouseY = 0;
     this.poofs = [];
     this.canSeeInvisible = false;
+    this.manualAdvanceReady = true;
+    this.moneyCap = getMoneyCap(this.powerups.economy.count);
 
     this.initializeTowerCounts();
     this.initializeTowerSelection();
@@ -123,6 +127,15 @@ export class GameState {
     this.mathPromptEl = this.document.getElementById('mathPrompt');
     this.mathTimerEl = this.document.getElementById('mathTimer');
     this.mathInput = this.document.getElementById('mathAnswer');
+    this.mathDifficultySelect = this.document.getElementById('mathDifficulty');
+    if (this.mathDifficultySelect) {
+      this.mathDifficultySelect.value = this.mathDifficulty;
+      this.mathDifficultySelect.addEventListener('change', (event) => {
+        this.mathDifficulty = event.target.value;
+        this.resetCombo();
+        this.generateMathPrompt();
+      });
+    }
     this.generateMathPrompt();
   }
 
@@ -147,10 +160,24 @@ export class GameState {
   }
 
   generateMathPrompt() {
-    const left = Math.floor(this.random() * 12) + 1;
-    const right = Math.floor(this.random() * 12) + 1;
-    this.mathPrompt = `${left} × ${right}`;
-    this.mathAnswer = left * right;
+    const option = MATH_DIFFICULTY_OPTIONS.find((entry) => entry.id === this.mathDifficulty)
+      || MATH_DIFFICULTY_OPTIONS[0];
+    const [min, max] = option.range;
+    const left = Math.floor(this.random() * (max - min + 1)) + min;
+    const right = Math.floor(this.random() * (max - min + 1)) + min;
+    const op = option.ops[Math.floor(this.random() * option.ops.length)];
+    if (op === '+') {
+      this.mathPrompt = `${left} + ${right}`;
+      this.mathAnswer = left + right;
+    } else if (op === '-') {
+      const high = Math.max(left, right);
+      const low = Math.min(left, right);
+      this.mathPrompt = `${high} - ${low}`;
+      this.mathAnswer = high - low;
+    } else {
+      this.mathPrompt = `${left} × ${right}`;
+      this.mathAnswer = left * right;
+    }
     this.mathDeadline = this.time + this.mathIntervalMs;
     if (this.mathPromptEl) {
       this.mathPromptEl.textContent = this.mathPrompt;
@@ -165,11 +192,16 @@ export class GameState {
     this.lastSupportReward = 0;
   }
 
+  addMoney(amount) {
+    if (!Number.isFinite(amount)) return;
+    this.money = Math.min(this.money + amount, this.moneyCap);
+  }
+
   applySupportReward() {
     const baseReward = getSupportReward(this.wave);
-    const reward = Math.round(baseReward * this.comboMultiplier * this.powerups.economy.multiplier);
+    const reward = Math.round(baseReward * this.comboMultiplier);
     this.lastSupportReward = reward;
-    this.money += reward;
+    this.addMoney(reward);
     this.spawnSupportPopup(reward);
   }
 
@@ -482,6 +514,12 @@ export class GameState {
     powerup.multiplier = type === 'economy'
       ? getEconomyMultiplier(powerup.count)
       : getUpgradeMultiplier(powerup.count);
+    if (type === 'economy') {
+      this.moneyCap = getMoneyCap(powerup.count);
+      if (this.money > this.moneyCap) {
+        this.money = this.moneyCap;
+      }
+    }
 
     this.towers.forEach((tower) => {
       const config = CONFIG.TOWER_TYPES[tower.id.toUpperCase()];
@@ -582,17 +620,8 @@ export class GameState {
         const projectileSpeed = CONFIG.ENEMY_TYPES.DESTROYER.projectileSpeed * (1 + Math.log(this.wave) / 3);
 
         if (this.time - enemy.lastShot >= fireRate) {
-          const sortedTowers = [...this.towers].sort((a, b) => {
-            const distA = Math.hypot(a.x - enemy.x, a.y - enemy.y);
-            const distB = Math.hypot(b.x - enemy.x, b.y - enemy.y);
-            return distA - distB;
-          });
-          const candidateCount = Math.min(3, sortedTowers.length);
-          const candidates = sortedTowers.slice(0, candidateCount);
           let targetTower = null;
-          if (candidates.length > 0) {
-            targetTower = candidates[Math.floor(this.random() * candidates.length)];
-          } else if (this.towers.length > 0) {
+          if (this.towers.length > 0) {
             targetTower = this.towers[Math.floor(this.random() * this.towers.length)];
           }
 
@@ -612,7 +641,7 @@ export class GameState {
         }
       }
       if (enemy.health <= 0) {
-        this.money += enemy.value;
+        this.addMoney(enemy.value);
         if (enemy.special === 'explode') {
           this.flashEffects.push({
             x: enemy.x,
@@ -654,7 +683,7 @@ export class GameState {
     }
 
     if (this.waveActive && this.enemies.length === 0 && this.waveQueue.length === 0) {
-      this.completeWave();
+      this.completeWave(false);
     }
 
     this.updateUI();
@@ -673,10 +702,11 @@ export class GameState {
     this.updateUI();
   }
 
-  completeWave() {
+  completeWave(manual = false) {
     const bounty = getWaveBounty(this.wave);
-    this.money += bounty;
+    this.addMoney(bounty);
     Logger.info(`Wave ${this.wave} completed — bounty +$${bounty}`);
+    this.manualAdvanceReady = !manual;
     this.wave += 1;
     this.startWave();
   }
@@ -852,14 +882,31 @@ export class GameState {
   updateUI() {
     const moneyEl = this.document?.getElementById('money');
     if (moneyEl) moneyEl.textContent = Math.floor(this.money);
+    const moneyFill = this.document?.getElementById('moneyFill');
+    if (moneyFill) {
+      const cap = this.moneyCap || 1;
+      const clamped = Math.max(0, Math.min(cap, this.money));
+      moneyFill.style.width = `${(clamped / cap) * 100}%`;
+    }
     const livesEl = this.document?.getElementById('lives');
     if (livesEl) livesEl.textContent = this.lives;
+    const lifeFill = this.document?.getElementById('lifeFill');
+    if (lifeFill) {
+      const maxLives = CONFIG.INITIAL_LIVES || 1;
+      const clamped = Math.max(0, Math.min(maxLives, this.lives));
+      lifeFill.style.width = `${(clamped / maxLives) * 100}%`;
+    }
     const waveEl = this.document?.getElementById('wave');
     if (waveEl) waveEl.textContent = this.wave;
     const waveBountyEl = this.document?.getElementById('waveBounty');
     if (waveBountyEl) waveBountyEl.textContent = `$${getWaveBounty(this.wave)}`;
     const comboEl = this.document?.getElementById('comboMultiplier');
     if (comboEl) comboEl.textContent = `x${this.comboMultiplier.toFixed(2)}`;
+    const comboFill = this.document?.getElementById('comboFill');
+    if (comboFill) {
+      const capped = Math.min(100, this.comboCount);
+      comboFill.style.width = `${capped}%`;
+    }
     const comboCountEl = this.document?.getElementById('comboCount');
     if (comboCountEl) comboCountEl.textContent = this.comboCount;
     const supportBonusEl = this.document?.getElementById('supportBonus');
@@ -874,6 +921,10 @@ export class GameState {
     if (waveQueuedEl) waveQueuedEl.textContent = this.waveQueue.length;
     const waveSpawnedEl = this.document?.getElementById('enemyQueueCount');
     if (waveSpawnedEl) waveSpawnedEl.textContent = Math.max(0, this.waveTotalCount - this.waveQueue.length);
+    const advanceWaveButton = this.document?.getElementById('advanceWaveButton');
+    if (advanceWaveButton) {
+      advanceWaveButton.disabled = !this.manualAdvanceReady;
+    }
 
     Object.keys(CONFIG.TOWER_TYPES).forEach((typeKey) => {
       const button = this.document?.querySelector(`#towerSelection button[data-tower-id="${typeKey}"]`);
@@ -963,13 +1014,27 @@ export class GameState {
   getTowerCost(towerId) {
     const config = CONFIG.TOWER_TYPES[towerId.toUpperCase()];
     if (!config) return Infinity;
-    return Math.ceil(config.cost * this.towerCostModifier);
+    const towerKey = config.id?.toLowerCase() || towerId.toLowerCase();
+    const count = this.towerCounts[towerKey] || 0;
+    const multiplier = 1 + count * 0.1;
+    return Math.ceil(config.cost * multiplier);
   }
 
   advanceWaveManually() {
     if (this.gameOver) return false;
     const hadOpposition = this.enemies.length > 0 || this.waveQueue.length > 0 || this.waveActive;
-    this.completeWave();
+    if (!this.manualAdvanceReady) {
+      return false;
+    }
+    if (this.waveQueue.length === 0 && this.enemies.length === 0) {
+      return false;
+    }
+    this.enemies = [];
+    this.waveQueue = [];
+    this.projectiles = [];
+    this.destroyerProjectiles = [];
+    this.completeWave(true);
+    this.updateUI();
     Logger.info('Wave manually advanced by players');
     return hadOpposition;
   }
