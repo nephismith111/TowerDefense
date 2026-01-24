@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js';
 import { Logger } from '../core/logger.js';
-import { Projectile } from './projectile.js';
+import { Projectile, getLevelColor } from './projectile.js';
 import { getGame } from '../state/global-game.js';
 import { createStripedPattern, adjustColor } from '../utils/graphics.js';
 
@@ -26,6 +26,7 @@ export class Tower {
     this.currentTargets = null;
     this.pattern = null;
     this.stunnedUntil = 0;
+    this.level = 1;
     Logger.debug(`Created ${this.name} at (${x}, ${y})`);
   }
 
@@ -41,7 +42,8 @@ export class Tower {
     if (this.special === 'money') {
       if (!this.lastGenerated || currentTime - this.lastGenerated >= MONEY_INTERVAL) {
         const comboMultiplier = context.comboMultiplier ?? 1;
-        const reward = Math.round(20 * comboMultiplier);
+        const rewardMultiplier = Math.max(1, Math.floor(Number(this.level) || 1));
+        const reward = Math.round(20 * comboMultiplier * Math.pow(2, rewardMultiplier - 1));
         context.addMoney ? context.addMoney(reward) : (context.money += reward);
         this.lastGenerated = currentTime;
         Logger.debug(`Money Tower generated $${reward}`);
@@ -62,6 +64,13 @@ export class Tower {
 
   findTargets(enemies) {
     if (!enemies.length) return [];
+
+    if (this.special === 'freeze') {
+      const targetCount = Math.max(1, Math.floor(Number(this.level) || 1));
+      return enemies
+        .filter((enemy) => Math.hypot(enemy.x - this.x, enemy.y - this.y) <= this.range)
+        .slice(0, targetCount);
+    }
 
     if (this.special === 'spread') {
       return enemies
@@ -101,7 +110,10 @@ export class Tower {
       case 'splash':
         this.target = targets[0];
         {
-          const projectile = new Projectile(this.x, this.y, targets[0], this.damage, 'splash');
+          const projectile = new Projectile(this.x, this.y, targets[0], this.damage, 'splash', {
+            level: this.level,
+            color: getLevelColor(this.level)
+          });
           projectile.speed *= game.projectileSpeedMultiplier || 1;
           projectiles.push(projectile);
         }
@@ -110,7 +122,10 @@ export class Tower {
       case 'spread':
         this.currentTargets = targets;
         targets.forEach((target) => {
-          const projectile = new Projectile(this.x, this.y, target, this.damage);
+          const projectile = new Projectile(this.x, this.y, target, this.damage, 'standard', {
+            level: this.level,
+            color: getLevelColor(this.level)
+          });
           projectile.speed *= game.projectileSpeedMultiplier || 1;
           projectiles.push(projectile);
         });
@@ -125,7 +140,10 @@ export class Tower {
         break;
       default:
         {
-          const projectile = new Projectile(this.x, this.y, targets[0], this.damage);
+          const projectile = new Projectile(this.x, this.y, targets[0], this.damage, 'standard', {
+            level: this.level,
+            color: getLevelColor(this.level)
+          });
           projectile.speed *= game.projectileSpeedMultiplier || 1;
           projectiles.push(projectile);
         }
@@ -160,6 +178,17 @@ export class Tower {
       ctx.stroke();
     }
 
+    ctx.save();
+    ctx.font = 'bold 12px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.strokeText(String(this.level || 1), this.x, this.y);
+    ctx.fillStyle = '#fdfdfd';
+    ctx.fillText(String(this.level || 1), this.x, this.y);
+    ctx.restore();
+
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
     ctx.lineWidth = 1;
@@ -183,14 +212,15 @@ export class Tower {
       return;
     }
     if (this.special === 'laser' && this.target && this.target.health > 0) {
+      const beamColor = getLevelColor(this.level);
       ctx.beginPath();
       ctx.moveTo(this.x, this.y);
       ctx.lineTo(this.target.x, this.target.y);
-      ctx.strokeStyle = LASER_BEAM_COLOR;
+      ctx.strokeStyle = beamColor || LASER_BEAM_COLOR;
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.shadowColor = LASER_BEAM_COLOR;
-      ctx.shadowBlur = 10;
+      ctx.shadowColor = beamColor || LASER_BEAM_COLOR;
+      ctx.shadowBlur = 10 + Math.max(0, this.level - 1) * 4;
       ctx.stroke();
       ctx.shadowBlur = 0;
       ctx.lineWidth = 1;

@@ -32,7 +32,7 @@ export const MATH_DIFFICULTY_OPTIONS = [
 ];
 
 export const SUPPORT_INCOME_SETTINGS = {
-  baseReward: 20,
+  baseReward: 22,
   rewardStep: 0
 };
 
@@ -41,7 +41,7 @@ export const SPECIAL_SETTINGS = {
     baseCost: 100,
     costGrowth: 1.0,
     baseDamage: 500,
-    damageGrowth: 0.10
+    damageGrowth: 1.0
   },
   freezePulse: {
     baseCost: 100,
@@ -51,15 +51,21 @@ export const SPECIAL_SETTINGS = {
   }
 };
 
+export const TOWER_SCALING = {
+  costGrowth: 0.13,
+  towersPerLevel: 6,
+  powerGrowth: 1.0
+};
+
 export const WAVE_SETTINGS = {
   baseCount: 40,
   growthRate: 1.2,
-  maxCount: 100
+  maxCount: 70
 };
 
 export const ENEMY_SCALING = {
   healthPerWave: 0.20,
-  speedPerWave: 0.10
+  speedPerWave: 0
 };
 
 export const BOSS_SETTINGS = {

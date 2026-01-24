@@ -1,7 +1,7 @@
 import { generateOrthogonalPath } from './utils/path.js';
 
 const GRID_SIZE = 40;
-const INITIAL_MONEY = 500;
+const INITIAL_MONEY = 100000;
 const INITIAL_LIVES = 20;
 const CANVAS_WIDTH = 1040;
 const CANVAS_HEIGHT = 780;
@@ -48,7 +48,7 @@ export const CONFIG = {
     TOWER_TYPES: {
         RAPID: {
             id: 'rapid',
-            cost: 90,
+            cost: 45,
             range: 100,
             damage: 4,
             fireRate: 250,
@@ -60,7 +60,7 @@ export const CONFIG = {
         },
         BALANCED: {
             id: 'balanced',
-            cost: 135,
+            cost: 68,
             range: 130,
             damage: 12,
             fireRate: 800,
@@ -76,7 +76,7 @@ export const CONFIG = {
         },
         SNIPER: {
             id: 'sniper',
-            cost: 225,
+            cost: 113,
             range: 250,
             damage: 100,
             fireRate: 2000,
@@ -88,7 +88,7 @@ export const CONFIG = {
         },
         SPLASH: {
             id: 'splash',
-            cost: 260,
+            cost: 130,
             range: 110,
             damage: 20,
             fireRate: 1200,
@@ -101,7 +101,7 @@ export const CONFIG = {
         },
         SLOW: {
             id: 'slow',
-            cost: 200,
+            cost: 100,
             range: 140,
             damage: 15,
             fireRate: 1000,
@@ -114,7 +114,7 @@ export const CONFIG = {
         },
         FREEZE: {
             id: 'freeze',
-            cost: 300,
+            cost: 150,
             range: 100,
             damage: 5,
             fireRate: 1500,
@@ -131,7 +131,7 @@ export const CONFIG = {
         },
         TAX: {
             id: 'tax',
-            cost: 230,
+            cost: 115,
             range: 130,
             damage: 8,
             fireRate: 1000,
@@ -144,7 +144,7 @@ export const CONFIG = {
         },
         SPREADSHOT: {
             id: 'spreadshot',
-            cost: 330,
+            cost: 165,
             range: 200,
             damage: 15,
             fireRate: 1200,
@@ -157,7 +157,7 @@ export const CONFIG = {
         },
         LASER: {
             id: 'laser',
-            cost: 380,
+            cost: 190,
             range: 150,
             damage: 2,
             fireRate: 75,
@@ -174,7 +174,7 @@ export const CONFIG = {
         },
         MONEY: {
             id: 'money',
-            cost: 240,
+            cost: 120,
             range: 0,
             damage: 0,
             fireRate: 0,
@@ -321,7 +321,7 @@ export const CONFIG = {
                 shadow: '0 0 15px rgba(255, 0, 0, 0.8)'
             },
             projectileSpeed: 4,
-            fireRate: 300,
+            fireRate: 5000,
             explosionRadius: 150,
             maxPerWave: 30,
             spawnProbability: 0.10

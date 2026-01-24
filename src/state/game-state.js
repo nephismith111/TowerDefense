@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js';
-import { COMBO_SETTINGS, SPECIAL_SETTINGS, MATH_DIFFICULTY_OPTIONS } from '../balance.js';
+import { COMBO_SETTINGS, SPECIAL_SETTINGS, MATH_DIFFICULTY_OPTIONS, TOWER_SCALING } from '../balance.js';
 import { Logger } from '../core/logger.js';
 import { Tower } from '../entities/tower.js';
 import { Enemy } from '../entities/enemy.js';
@@ -76,6 +76,7 @@ export class GameState {
     };
     this.freezePulseArea = null;
     this.towerCounts = {};
+    this.towerPlacedCounts = {};
     this.lives = CONFIG.INITIAL_LIVES;
     this.wave = 1;
     this.towers = [];
@@ -111,6 +112,7 @@ export class GameState {
   initializeTowerCounts() {
     Object.keys(CONFIG.TOWER_TYPES).forEach((type) => {
       this.towerCounts[type.toLowerCase()] = 0;
+      this.towerPlacedCounts[type.toLowerCase()] = 0;
     });
   }
 
@@ -194,7 +196,7 @@ export class GameState {
 
   addMoney(amount) {
     if (!Number.isFinite(amount)) return;
-    this.money = Math.min(this.money + amount, this.moneyCap);
+    this.money += amount;
   }
 
   applySupportReward() {
@@ -466,6 +468,7 @@ export class GameState {
 
       const towerKey = this.selectedTower;
       this.towerCounts[towerKey] = this.towerCounts[towerKey] || 0;
+      this.towerPlacedCounts[towerKey] = this.towerPlacedCounts[towerKey] || 0;
       if (towerConfig.maxCount && this.towerCounts[towerKey] >= towerConfig.maxCount) {
         Logger.warn(`Cannot place more than ${towerConfig.maxCount} ${this.selectedTower} towers`);
         return;
@@ -473,13 +476,12 @@ export class GameState {
 
       try {
         const tower = new Tower(gridX, gridY, this.selectedTower);
-        const baseConfig = CONFIG.TOWER_TYPES[tower.id.toUpperCase()];
-        tower.fireRate = baseConfig.fireRate / this.powerups.rate.multiplier;
-        tower.range = baseConfig.range * this.powerups.range.multiplier;
-        tower.damage = baseConfig.damage * this.powerups.power.multiplier;
+        tower.level = this.getNextTowerLevel(towerKey);
+        this.applyTowerStats(tower);
         this.towers.push(tower);
         this.money -= purchaseCost;
         this.towerCounts[towerKey] += 1;
+        this.towerPlacedCounts[towerKey] += 1;
         Logger.info(`Placed ${this.selectedTower} tower at (${gridX}, ${gridY})`);
       } catch (error) {
         Logger.error(error.message);
@@ -497,7 +499,16 @@ export class GameState {
     }
 
     if (this.document) {
-      this.document.addEventListener('keydown', (event) => this.handleMathKey(event));
+      this.document.addEventListener('keydown', (event) => {
+        if (event.key === '?') {
+          this.money = this.moneyCap;
+          this.updateUI();
+          Logger.info('Cheat activated: money filled to cap');
+          event.preventDefault();
+          return;
+        }
+        this.handleMathKey(event);
+      });
     }
   }
 
@@ -516,32 +527,22 @@ export class GameState {
       : getUpgradeMultiplier(powerup.count);
     if (type === 'economy') {
       this.moneyCap = getMoneyCap(powerup.count);
-      if (this.money > this.moneyCap) {
-        this.money = this.moneyCap;
-      }
     }
 
-    this.towers.forEach((tower) => {
-      const config = CONFIG.TOWER_TYPES[tower.id.toUpperCase()];
-      switch (type) {
-        case 'rate':
-          tower.fireRate = config.fireRate / this.powerups.rate.multiplier;
-          break;
-        case 'range':
-          tower.range = config.range * this.powerups.range.multiplier;
-          break;
-        case 'power':
-          tower.damage = config.damage * this.powerups.power.multiplier;
-          break;
-        case 'velocity':
-          this.projectileSpeedMultiplier = this.powerups.velocity.multiplier;
-          break;
-        case 'economy':
-          break;
-        default:
-          break;
-      }
-    });
+    switch (type) {
+      case 'rate':
+      case 'range':
+      case 'power':
+        this.towers.forEach((tower) => this.applyTowerStats(tower));
+        break;
+      case 'velocity':
+        this.projectileSpeedMultiplier = this.powerups.velocity.multiplier;
+        break;
+      case 'economy':
+        break;
+      default:
+        break;
+    }
 
     const buttonId = `boost${type.charAt(0).toUpperCase() + type.slice(1)}`;
     const countElement = this.document?.querySelector(`#${buttonId} .powerup-count`);
@@ -616,7 +617,7 @@ export class GameState {
           enemy.lastShot = 0;
         }
 
-        const fireRate = 5000 * (1 / (1 + Math.log(this.wave) / 4));
+        const fireRate = CONFIG.ENEMY_TYPES.DESTROYER.fireRate ?? 5000;
         const projectileSpeed = CONFIG.ENEMY_TYPES.DESTROYER.projectileSpeed * (1 + Math.log(this.wave) / 3);
 
         if (this.time - enemy.lastShot >= fireRate) {
@@ -1015,9 +1016,28 @@ export class GameState {
     const config = CONFIG.TOWER_TYPES[towerId.toUpperCase()];
     if (!config) return Infinity;
     const towerKey = config.id?.toLowerCase() || towerId.toLowerCase();
-    const count = this.towerCounts[towerKey] || 0;
-    const multiplier = 1 + count * 0.1;
+    const count = this.towerPlacedCounts[towerKey] || 0;
+    const multiplier = Math.pow(1 + TOWER_SCALING.costGrowth, count);
     return Math.ceil(config.cost * multiplier);
+  }
+
+  getNextTowerLevel(towerKey) {
+    const count = this.towerPlacedCounts[towerKey] || 0;
+    return 1 + Math.floor(count / TOWER_SCALING.towersPerLevel);
+  }
+
+  getTowerPowerMultiplier(level) {
+    return Math.pow(1 + TOWER_SCALING.powerGrowth, level - 1);
+  }
+
+  applyTowerStats(tower) {
+    const config = CONFIG.TOWER_TYPES[tower.id.toUpperCase()];
+    if (!config) return;
+    const level = Math.max(1, Math.floor(Number(tower.level) || 1));
+    const powerMultiplier = this.getTowerPowerMultiplier(level);
+    tower.fireRate = config.fireRate / this.powerups.rate.multiplier;
+    tower.range = config.range * this.powerups.range.multiplier;
+    tower.damage = config.damage * this.powerups.power.multiplier * powerMultiplier;
   }
 
   advanceWaveManually() {

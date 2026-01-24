@@ -1,4 +1,5 @@
 import { UPGRADE_SETTINGS, ECONOMY_UPGRADE } from '../balance.js';
+import { getMoneyCap } from './economy.js';
 
 const normalizeCount = (count) => Math.max(0, Math.floor(Number(count) || 0));
 
@@ -15,5 +16,8 @@ export const getUpgradeMultiplier = (count, settings = UPGRADE_SETTINGS) => {
   return 1 + normalized * step;
 };
 
-export const getEconomyCost = (count) => getUpgradeCost(count, ECONOMY_UPGRADE);
+export const getEconomyCost = (count) => {
+  const cap = getMoneyCap(count);
+  return Math.ceil(cap * 0.5);
+};
 export const getEconomyMultiplier = (count) => getUpgradeMultiplier(count, ECONOMY_UPGRADE);
