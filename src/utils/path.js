@@ -3,14 +3,15 @@ export const generateOrthogonalPath = ({
   height,
   gridSize,
   random = Math.random,
-  minHorizontal = 2,
-  maxHorizontal = 4,
-  minVertical = 1,
-  maxVertical = 3
+  minHorizontal = 1,
+  maxHorizontal = 3,
+  minVertical = 2,
+  maxVertical = 5
 }) => {
   const cols = Math.floor(width / gridSize);
   const rows = Math.floor(height / gridSize);
   const clampRow = (row) => Math.max(1, Math.min(rows - 2, row));
+  const extraTurnChance = 0.4;
 
   let row = clampRow(Math.floor(random() * (rows - 4)) + 2);
   let col = 0;
@@ -35,10 +36,18 @@ export const generateOrthogonalPath = ({
     if (row < rows - 2) directions.push(1);
 
     if (directions.length > 0) {
-      const direction = directions[Math.floor(random() * directions.length)];
-      const verticalSteps = Math.floor(random() * (maxVertical - minVertical + 1)) + minVertical;
-      row = clampRow(row + direction * verticalSteps);
-      points.push(toPoint(col, row));
+      let turns = 0;
+      let lastDirection = null;
+      do {
+        const directionOptions = directions.filter((dir) => dir !== lastDirection);
+        const directionPool = directionOptions.length > 0 ? directionOptions : directions;
+        const direction = directionPool[Math.floor(random() * directionPool.length)];
+        const verticalSteps = Math.floor(random() * (maxVertical - minVertical + 1)) + minVertical;
+        row = clampRow(row + direction * verticalSteps);
+        points.push(toPoint(col, row));
+        lastDirection = direction;
+        turns += 1;
+      } while (turns < 2 && random() < extraTurnChance);
     }
   }
 

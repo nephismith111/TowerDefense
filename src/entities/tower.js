@@ -8,6 +8,7 @@ const MONEY_INTERVAL = 5000;
 const SPREADSHOT_TARGETS = 3;
 const SPLASH_VIS_DURATION = 200;
 const LASER_BEAM_COLOR = '#ffffff';
+const SHIELD_COOLDOWN_MS = 5000;
 
 export class Tower {
   constructor(x, y, type) {
@@ -27,7 +28,43 @@ export class Tower {
     this.pattern = null;
     this.stunnedUntil = 0;
     this.level = 1;
+    this.shieldMaxHits = 1;
+    this.shieldHitsRemaining = 1;
+    this.shieldCooldownUntil = 0;
     Logger.debug(`Created ${this.name} at (${x}, ${y})`);
+  }
+
+  syncShieldState(currentTime) {
+    if (this.special !== 'shield') return;
+    const level = Math.max(1, Math.floor(Number(this.level) || 1));
+    if (!Number.isFinite(this.shieldMaxHits) || this.shieldMaxHits !== level) {
+      this.shieldMaxHits = level;
+      if (!Number.isFinite(this.shieldHitsRemaining) || this.shieldHitsRemaining > level) {
+        this.shieldHitsRemaining = level;
+      }
+    }
+    if (this.shieldHitsRemaining <= 0 && currentTime >= this.shieldCooldownUntil) {
+      this.shieldHitsRemaining = this.shieldMaxHits;
+    }
+  }
+
+  isShieldActive(currentTime) {
+    if (this.special !== 'shield') return false;
+    this.syncShieldState(currentTime);
+    return currentTime >= this.shieldCooldownUntil && this.shieldHitsRemaining > 0;
+  }
+
+  registerShieldHit(currentTime) {
+    if (this.special !== 'shield') return false;
+    this.syncShieldState(currentTime);
+    if (currentTime < this.shieldCooldownUntil || this.shieldHitsRemaining <= 0) {
+      return false;
+    }
+    this.shieldHitsRemaining -= 1;
+    if (this.shieldHitsRemaining <= 0) {
+      this.shieldCooldownUntil = currentTime + SHIELD_COOLDOWN_MS;
+    }
+    return true;
   }
 
   update(game, enemies, projectiles) {
@@ -39,12 +76,21 @@ export class Tower {
       return;
     }
 
+    if (this.special === 'shield') {
+      this.syncShieldState(currentTime);
+      return;
+    }
+
     if (this.special === 'money') {
       if (!this.lastGenerated || currentTime - this.lastGenerated >= MONEY_INTERVAL) {
         const comboMultiplier = context.comboMultiplier ?? 1;
         const rewardMultiplier = Math.max(1, Math.floor(Number(this.level) || 1));
         const reward = Math.round(20 * comboMultiplier * Math.pow(2, rewardMultiplier - 1));
+        const beforeMoney = context.money;
         context.addMoney ? context.addMoney(reward) : (context.money += reward);
+        Logger.info(
+          `Money Tower tick +$${reward} (before $${Math.floor(beforeMoney)}, after $${Math.floor(context.money)}, cap $${Math.floor(context.moneyCap ?? 0)})`
+        );
         this.lastGenerated = currentTime;
         Logger.debug(`Money Tower generated $${reward}`);
       }
@@ -78,8 +124,21 @@ export class Tower {
         .slice(0, SPREADSHOT_TARGETS);
     }
 
-    const target = enemies.find((enemy) => Math.hypot(enemy.x - this.x, enemy.y - this.y) <= this.range);
-    return target ? [target] : [];
+    if (this.special === 'tax') {
+      return enemies.filter((enemy) => Math.hypot(enemy.x - this.x, enemy.y - this.y) <= this.range);
+    }
+
+    if (this.id === 'sniper') {
+      const inRange = enemies.filter((enemy) => Math.hypot(enemy.x - this.x, enemy.y - this.y) <= this.range);
+      if (inRange.length === 0) return [];
+      const index = Math.floor(Math.random() * inRange.length);
+      return [inRange[index]];
+    }
+
+    const inRange = enemies.filter((enemy) => Math.hypot(enemy.x - this.x, enemy.y - this.y) <= this.range);
+    if (inRange.length === 0) return [];
+    const index = Math.floor(Math.random() * inRange.length);
+    return [inRange[index]];
   }
 
   attack(game, targets, projectiles) {
@@ -119,6 +178,19 @@ export class Tower {
         }
         Logger.debug('Splash Tower fired');
         break;
+      case 'siege':
+        this.target = targets[0];
+        {
+          const projectile = new Projectile(this.x, this.y, targets[0], this.damage, 'siege', {
+            level: this.level,
+            color: this.color
+          });
+          projectile.speed *= 0.9;
+          projectile.speed *= game.projectileSpeedMultiplier || 1;
+          projectiles.push(projectile);
+        }
+        Logger.debug('Siege Tower fired');
+        break;
       case 'spread':
         this.currentTargets = targets;
         targets.forEach((target) => {
@@ -140,10 +212,14 @@ export class Tower {
         break;
       default:
         {
-          const projectile = new Projectile(this.x, this.y, targets[0], this.damage, 'standard', {
+          const isSniper = this.id === 'sniper';
+          const projectile = new Projectile(this.x, this.y, targets[0], this.damage, isSniper ? 'sniper' : 'standard', {
             level: this.level,
             color: getLevelColor(this.level)
           });
+          if (isSniper) {
+            projectile.speed *= 2.5;
+          }
           projectile.speed *= game.projectileSpeedMultiplier || 1;
           projectiles.push(projectile);
         }
@@ -159,6 +235,21 @@ export class Tower {
     if (!this.pattern) {
       const accent = adjustColor(this.color, 0.2);
       this.pattern = createStripedPattern(ctx, this.color, accent);
+    }
+
+    if (this.special === 'shield' && context?.time !== undefined) {
+      const shieldActive = this.isShieldActive(context.time);
+      if (shieldActive) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.range, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(127, 140, 141, 0.18)';
+        ctx.strokeStyle = 'rgba(127, 140, 141, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     if (this.style?.shadow) {

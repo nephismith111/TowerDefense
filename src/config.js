@@ -78,7 +78,7 @@ export const CONFIG = {
             id: 'sniper',
             cost: 113,
             range: 250,
-            damage: 100,
+            damage: 200,
             fireRate: 2000,
             color: '#e74c3c',
             name: 'Sniper',
@@ -132,8 +132,8 @@ export const CONFIG = {
         TAX: {
             id: 'tax',
             cost: 115,
-            range: 130,
-            damage: 8,
+            range: 98,
+            damage: 4,
             fireRate: 1000,
             color: '#8e44ad',
             name: 'Tax Tower',
@@ -171,6 +171,32 @@ export const CONFIG = {
                 border: '2px solid #cccccc',
                 shadow: '0 0 20px rgba(255, 255, 255, 0.8)'
             }
+        },
+        SIEGE: {
+            id: 'siege',
+            cost: 1500,
+            range: 180,
+            damage: 220,
+            fireRate: 8000,
+            color: '#d35400',
+            name: 'Siege Cannon',
+            special: 'siege',
+            description: 'Heavy splash bombardment',
+            maxCount: 60,
+            minWave: 1
+        },
+        SHIELD: {
+            id: 'shield',
+            cost: 1500,
+            range: 160,
+            damage: 0,
+            fireRate: 0,
+            color: '#7f8c8d',
+            name: 'Shield Beacon',
+            special: 'shield',
+            description: 'Blocks destroyer shots',
+            maxCount: 120,
+            minWave: 1
         },
         MONEY: {
             id: 'money',
@@ -335,7 +361,7 @@ export const CONFIG = {
             color: '#ff6b6b',
             size: 25,
             description: 'Explosive Unit',
-            minWave: 7,
+            minWave: 5,
             maxPerWaveBase: 1,
             maxPerWaveGrowth: 1.18,
             special: 'explode',

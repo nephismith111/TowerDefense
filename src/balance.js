@@ -16,7 +16,7 @@ export const ECONOMY_UPGRADE = {
 
 export const MONEY_CAP = {
   base: 5000,
-  perEconomyUpgrade: 1500
+  perEconomyUpgrade: 10000
 };
 
 export const COMBO_SETTINGS = {
@@ -33,6 +33,11 @@ export const MATH_DIFFICULTY_OPTIONS = [
 
 export const SUPPORT_INCOME_SETTINGS = {
   baseReward: 22,
+  baseRewardByDifficulty: {
+    single: 22,
+    double: 75,
+    mix: 80
+  },
   rewardStep: 0
 };
 
@@ -70,7 +75,7 @@ export const ENEMY_SCALING = {
 
 export const BOSS_SETTINGS = {
   type: 'DESTROYER',
-  startWave: 7,
+  startWave: 5,
   perWave: 1
 };
 

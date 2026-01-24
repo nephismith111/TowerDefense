@@ -95,6 +95,7 @@ export class GameState {
     this.canSeeInvisible = false;
     this.manualAdvanceReady = true;
     this.moneyCap = getMoneyCap(this.powerups.economy.count);
+    this.money = Math.min(this.money, this.moneyCap);
 
     this.initializeTowerCounts();
     this.initializeTowerSelection();
@@ -196,11 +197,17 @@ export class GameState {
 
   addMoney(amount) {
     if (!Number.isFinite(amount)) return;
-    this.money += amount;
+    const next = this.money + amount;
+    if (amount <= 0) {
+      this.money = next;
+      return;
+    }
+    const cap = Number.isFinite(this.moneyCap) ? this.moneyCap : next;
+    this.money = Math.min(next, cap);
   }
 
   applySupportReward() {
-    const baseReward = getSupportReward(this.wave);
+    const baseReward = getSupportReward(this.wave, this.mathDifficulty);
     const reward = Math.round(baseReward * this.comboMultiplier);
     this.lastSupportReward = reward;
     this.addMoney(reward);
@@ -527,6 +534,7 @@ export class GameState {
       : getUpgradeMultiplier(powerup.count);
     if (type === 'economy') {
       this.moneyCap = getMoneyCap(powerup.count);
+      this.money = Math.min(this.money, this.moneyCap);
     }
 
     switch (type) {
@@ -718,6 +726,26 @@ export class GameState {
     const dist = Math.hypot(dx, dy);
     const step = projectile.speed * (this.deltaTime / FRAME_MS);
 
+    const hitDistance = Math.min(step, dist || step);
+    const nextX = dist === 0 ? projectile.x : projectile.x + (dx / dist) * hitDistance;
+    const nextY = dist === 0 ? projectile.y : projectile.y + (dy / dist) * hitDistance;
+
+    const shieldHit = this.towers.find((tower) => {
+      if (tower.special !== 'shield' || typeof tower.isShieldActive !== 'function') {
+        return false;
+      }
+      if (!tower.isShieldActive(this.time)) return false;
+      const radius = tower.range || 0;
+      return Math.hypot(nextX - tower.x, nextY - tower.y) <= radius;
+    });
+
+    if (shieldHit && typeof shieldHit.registerShieldHit === 'function') {
+      shieldHit.registerShieldHit(this.time);
+      this.displayCustomPoof(nextX, nextY, 'SHIELD');
+      Logger.info('Shield tower absorbed a destroyer shot');
+      return false;
+    }
+
     if (dist <= step || dist === 0) {
       this.towers = this.towers.filter((tower) => {
         if (tower.x === projectile.targetX && tower.y === projectile.targetY) {
@@ -741,8 +769,8 @@ export class GameState {
       return false;
     }
 
-    projectile.x += (dx / dist) * step;
-    projectile.y += (dy / dist) * step;
+    projectile.x = nextX;
+    projectile.y = nextY;
     return true;
   }
 

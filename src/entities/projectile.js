@@ -3,6 +3,7 @@ import { getGame } from '../state/global-game.js';
 
 const DEFAULT_SPEED = 5;
 const SPLASH_RADIUS = 30;
+const SIEGE_RADIUS = 50;
 const LEVEL_COLORS = ['#ffffff', '#7df2ff', '#ffd166', '#ff6ad5', '#c3ff68'];
 
 export const getLevelColor = (level) => {
@@ -46,13 +47,24 @@ export class Projectile {
 
   hit(game) {
     const context = game || getGame();
-    if (this.type === 'splash') {
+    if (this.type === 'splash' || this.type === 'siege') {
+      const radius = this.type === 'siege' ? SIEGE_RADIUS : SPLASH_RADIUS;
       (context?.enemies || []).forEach((enemy) => {
         const dist = Math.hypot(enemy.x - this.target.x, enemy.y - this.target.y);
-        if (dist <= SPLASH_RADIUS) {
+        if (dist <= radius) {
           enemy.takeDamage(this.damage);
         }
       });
+      if (this.type === 'siege' && context?.flashEffects) {
+        context.flashEffects.push({
+          x: this.target.x,
+          y: this.target.y,
+          startTime: context.time ?? 0,
+          duration: 500,
+          radius,
+          color: '211, 84, 0'
+        });
+      }
       Logger.debug('Projectile caused splash damage');
       return;
     }
@@ -64,6 +76,42 @@ export class Projectile {
   draw(ctx) {
     const color = this.color || getLevelColor(this.level);
     const radius = 3 + Math.min(3, this.level - 1);
+    if (this.type === 'sniper') {
+      const target = this.target;
+      const dx = target?.x - this.x;
+      const dy = target?.y - this.y;
+      const angle = Number.isFinite(dx) && Number.isFinite(dy) ? Math.atan2(dy, dx) : 0;
+      const length = 14 + Math.min(6, this.level * 2);
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ctx.moveTo(-length * 0.4, 0);
+      ctx.lineTo(length * 0.6, 0);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    if (this.type === 'siege') {
+      const outer = 8 + Math.min(6, this.level * 2);
+      ctx.save();
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, outer, 0, Math.PI * 2);
+      ctx.fillStyle = `${color}66`;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
     ctx.save();
     if (this.level > 1) {
       ctx.shadowColor = color;
