@@ -55,7 +55,7 @@ export const CONFIG = {
             color: '#2ecc71',
             name: 'Rapid Fire',
             description: 'Fast but weak shots',
-            maxCount: 800,
+            maxCount: 10,
             minWave: 1
         },
         BALANCED: {
@@ -67,7 +67,7 @@ export const CONFIG = {
             color: '#3498db',
             name: 'Balanced',
             description: 'All-round performer',
-            maxCount: 600,
+            maxCount: 10,
             minWave: 1,
             style: {
                 border: '2px solid #2980b9',
@@ -83,7 +83,7 @@ export const CONFIG = {
             color: '#e74c3c',
             name: 'Sniper',
             description: 'Long range, high damage',
-            maxCount: 1000,
+            maxCount: 10,
             minWave: 1
         },
         SPLASH: {
@@ -96,7 +96,7 @@ export const CONFIG = {
             name: 'Splash Damage',
             special: 'splash',
             description: 'Area damage',
-            maxCount: 40,
+            maxCount: 10,
             minWave: 1
         },
         SLOW: {
@@ -109,7 +109,7 @@ export const CONFIG = {
             name: 'Slowing Tower',
             special: 'slow',
             description: 'Slows enemies',
-            maxCount: 400,
+            maxCount: 10,
             minWave: 1
         },
         FREEZE: {
@@ -122,7 +122,7 @@ export const CONFIG = {
             name: 'Freeze Ray',
             special: 'freeze',
             description: 'Temporarily freezes',
-            maxCount: 300,
+            maxCount: 10,
             minWave: 1,
             style: {
                 border: '2px solid #00cccc',
@@ -139,7 +139,7 @@ export const CONFIG = {
             name: 'Tax Tower',
             special: 'tax',
             description: 'Drains over time',
-            maxCount: 400,
+            maxCount: 10,
             minWave: 1
         },
         SPREADSHOT: {
@@ -152,7 +152,7 @@ export const CONFIG = {
             name: 'Spread Shot',
             special: 'spread',
             description: 'Hits multiple targets',
-            maxCount: 300,
+            maxCount: 10,
             minWave: 1
         },
         LASER: {
@@ -165,7 +165,7 @@ export const CONFIG = {
             name: 'Laser Beam',
             special: 'laser',
             description: 'Continuous damage',
-            maxCount: 300,
+            maxCount: 10,
             minWave: 1,
             style: {
                 border: '2px solid #cccccc',
@@ -182,7 +182,7 @@ export const CONFIG = {
             name: 'Siege Cannon',
             special: 'siege',
             description: 'Heavy splash bombardment',
-            maxCount: 60,
+            maxCount: 10,
             minWave: 1
         },
         SHIELD: {
@@ -195,7 +195,7 @@ export const CONFIG = {
             name: 'Shield Beacon',
             special: 'shield',
             description: 'Blocks destroyer shots',
-            maxCount: 120,
+            maxCount: 10,
             minWave: 1
         },
         MONEY: {
@@ -208,7 +208,7 @@ export const CONFIG = {
             name: 'Money Maker',
             special: 'money',
             description: 'Generates income',
-            maxCount: 120,
+            maxCount: 10,
             minWave: 1
         }
     },

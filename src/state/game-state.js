@@ -77,6 +77,7 @@ export class GameState {
     this.freezePulseArea = null;
     this.towerCounts = {};
     this.towerPlacedCounts = {};
+    this.towerPlacementOrder = {};
     this.lives = CONFIG.INITIAL_LIVES;
     this.wave = 1;
     this.towers = [];
@@ -114,7 +115,36 @@ export class GameState {
     Object.keys(CONFIG.TOWER_TYPES).forEach((type) => {
       this.towerCounts[type.toLowerCase()] = 0;
       this.towerPlacedCounts[type.toLowerCase()] = 0;
+      this.towerPlacementOrder[type.toLowerCase()] = [];
     });
+  }
+
+  removeTowerFromOrder(tower) {
+    if (!tower?.id) return;
+    const typeKey = tower.id.toLowerCase();
+    const order = this.towerPlacementOrder[typeKey];
+    if (!order) return;
+    const index = order.indexOf(tower);
+    if (index >= 0) {
+      order.splice(index, 1);
+    }
+  }
+
+  removeOldestTower(typeKey) {
+    const key = typeKey?.toLowerCase();
+    if (!key) return null;
+    const order = this.towerPlacementOrder[key];
+    if (!order || order.length === 0) return null;
+    const oldest = order.shift();
+    if (!oldest) return null;
+    const index = this.towers.indexOf(oldest);
+    if (index >= 0) {
+      this.towers.splice(index, 1);
+    }
+    if (this.towerCounts[key] > 0) {
+      this.towerCounts[key] -= 1;
+    }
+    return oldest;
   }
 
   initializePowerups() {
@@ -477,8 +507,11 @@ export class GameState {
       this.towerCounts[towerKey] = this.towerCounts[towerKey] || 0;
       this.towerPlacedCounts[towerKey] = this.towerPlacedCounts[towerKey] || 0;
       if (towerConfig.maxCount && this.towerCounts[towerKey] >= towerConfig.maxCount) {
-        Logger.warn(`Cannot place more than ${towerConfig.maxCount} ${this.selectedTower} towers`);
-        return;
+        const removed = this.removeOldestTower(towerKey);
+        if (removed) {
+          this.displayPoof(removed.x, removed.y);
+          Logger.info(`Oldest ${this.selectedTower} tower removed to make room`);
+        }
       }
 
       try {
@@ -489,6 +522,7 @@ export class GameState {
         this.money -= purchaseCost;
         this.towerCounts[towerKey] += 1;
         this.towerPlacedCounts[towerKey] += 1;
+        this.towerPlacementOrder[towerKey]?.push(tower);
         Logger.info(`Placed ${this.selectedTower} tower at (${gridX}, ${gridY})`);
       } catch (error) {
         Logger.error(error.message);
@@ -667,6 +701,7 @@ export class GameState {
               if (this.towerCounts[towerType] > 0) {
                 this.towerCounts[towerType] -= 1;
               }
+              this.removeTowerFromOrder(tower);
               return false;
             }
             return true;
@@ -762,6 +797,7 @@ export class GameState {
           if (this.towerCounts[towerType] > 0) {
             this.towerCounts[towerType] -= 1;
           }
+          this.removeTowerFromOrder(tower);
           return false;
         }
         return true;
