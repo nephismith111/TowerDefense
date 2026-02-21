@@ -39,7 +39,9 @@ const buildDom = () => {
                         <div class="shared-controls">
                             <label>Speed
                                 <select id="gameSpeed">
-                                    <option value="1">1x</option>
+                                    <option value="0.25">0.25x</option>
+                                    <option value="0.5">0.5x</option>
+                                    <option value="1" selected>1x</option>
                                     <option value="2">2x</option>
                                 </select>
                             </label>
@@ -162,6 +164,36 @@ describe('GameState placement helpers', () => {
     });
 });
 
+describe('GameState speed control', () => {
+    beforeEach(() => {
+        buildDom();
+    });
+
+    it('defaults speed selector to 1x', () => {
+        createGame({ documentRef: document });
+        const speedControl = document.getElementById('gameSpeed');
+        expect(speedControl.value).toBe('1');
+    });
+
+    it('supports half-speed gameplay', () => {
+        const game = createGame({ documentRef: document });
+        const speedControl = document.getElementById('gameSpeed');
+        speedControl.value = '0.5';
+        speedControl.dispatchEvent(new Event('change'));
+
+        expect(game.speedMultiplier).toBe(0.5);
+    });
+
+    it('supports quarter-speed gameplay', () => {
+        const game = createGame({ documentRef: document });
+        const speedControl = document.getElementById('gameSpeed');
+        speedControl.value = '0.25';
+        speedControl.dispatchEvent(new Event('change'));
+
+        expect(game.speedMultiplier).toBe(0.25);
+    });
+});
+
 describe('Tower targeting', () => {
     it('limits spreadshot towers to three targets', () => {
         const tower = new Tower(0, 0, 'spreadshot');
@@ -174,6 +206,31 @@ describe('Tower targeting', () => {
 
         const targets = tower.findTargets(enemies);
         expect(targets).toHaveLength(3);
+    });
+});
+
+describe('Tower level progression', () => {
+    beforeEach(() => {
+        buildDom();
+    });
+
+    it('levels up every five placements per tower type', () => {
+        const game = createGame({ documentRef: document });
+
+        game.towerPlacedCounts.rapid = 0;
+        expect(game.getNextTowerLevel('rapid')).toBe(1);
+
+        game.towerPlacedCounts.rapid = 4;
+        expect(game.getNextTowerLevel('rapid')).toBe(1);
+
+        game.towerPlacedCounts.rapid = 5;
+        expect(game.getNextTowerLevel('rapid')).toBe(2);
+
+        game.towerPlacedCounts.rapid = 9;
+        expect(game.getNextTowerLevel('rapid')).toBe(2);
+
+        game.towerPlacedCounts.rapid = 10;
+        expect(game.getNextTowerLevel('rapid')).toBe(3);
     });
 });
 
@@ -191,5 +248,16 @@ describe('Enemy abilities', () => {
         stunner.y = 0;
         stunner.update(game);
         expect(tower.stunnedUntil).toBeGreaterThan(game.time);
+    });
+
+    it('sky bomber homes toward the nearest tower', () => {
+        const tower = { x: 100, y: 0 };
+        const game = { wave: 1, deltaTime: 16, speedMultiplier: 1, towers: [tower], time: 0 };
+        const bomber = new Enemy('sky_bomber', CONFIG.DEFAULT_PATH_POINTS, game);
+        bomber.x = 0;
+        bomber.y = 0;
+        bomber.update(game);
+        expect(bomber.x).toBeGreaterThan(0);
+        expect(bomber.y).toBe(0);
     });
 });

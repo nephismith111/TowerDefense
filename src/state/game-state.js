@@ -83,6 +83,7 @@ export class GameState {
     this.towers = [];
     this.enemies = [];
     this.projectiles = [];
+    this.bomberBombs = [];
     this.selectedTower = null;
     this.spawnInterval = CONFIG.ENEMY_SPAWN_INTERVAL;
     this.spawnAccumulator = 0;
@@ -463,7 +464,9 @@ export class GameState {
     const speedControl = this.document?.getElementById('gameSpeed');
     if (speedControl) {
       speedControl.addEventListener('change', (e) => {
-        this.speedMultiplier = parseFloat(e.target.value);
+        const nextSpeed = Number.parseFloat(e.target.value);
+        if (!Number.isFinite(nextSpeed) || nextSpeed <= 0) return;
+        this.speedMultiplier = nextSpeed;
         Logger.info(`Game speed set to ${this.speedMultiplier}x`);
       });
     }
@@ -683,6 +686,9 @@ export class GameState {
           enemy.lastShot = this.time;
         }
       }
+      if (enemy.special === 'bombard') {
+        this.tryDropBomberBomb(enemy);
+      }
       if (enemy.health <= 0) {
         this.addMoney(enemy.value);
         if (enemy.special === 'explode') {
@@ -718,6 +724,7 @@ export class GameState {
     this.towers.forEach((tower) => tower.update(this, this.enemies, this.projectiles));
     this.projectiles = this.projectiles.filter((proj) => !proj.update(this));
     this.destroyerProjectiles = this.destroyerProjectiles.filter((proj) => this.updateDestroyerProjectile(proj));
+    this.bomberBombs = this.bomberBombs.filter((bomb) => this.updateBomberBomb(bomb));
 
     if (this.lives <= 0) {
       this.gameOver = true;
@@ -807,6 +814,88 @@ export class GameState {
 
     projectile.x = nextX;
     projectile.y = nextY;
+    return true;
+  }
+
+  tryDropBomberBomb(enemy) {
+    const towers = this.towers;
+    if (!towers.length) return;
+
+    const bombRange = enemy.bombRange ?? 120;
+    const bombCooldown = enemy.bombCooldown ?? 2500;
+
+    if (this.time - enemy.lastBombTime < bombCooldown) {
+      return;
+    }
+
+    let nearest = towers[0];
+    let nearestDist = Math.hypot(nearest.x - enemy.x, nearest.y - enemy.y);
+    for (let i = 1; i < towers.length; i += 1) {
+      const tower = towers[i];
+      const dist = Math.hypot(tower.x - enemy.x, tower.y - enemy.y);
+      if (dist < nearestDist) {
+        nearest = tower;
+        nearestDist = dist;
+      }
+    }
+
+    if (nearestDist > bombRange) {
+      return;
+    }
+
+    const bombSpeed = enemy.bombSpeed ?? 3;
+      this.bomberBombs.push({
+      x: enemy.x,
+      y: enemy.y,
+      targetX: nearest.x,
+      targetY: nearest.y,
+      speed: bombSpeed,
+      radius: enemy.bombRadius ?? 60,
+      color: '255, 210, 90'
+    });
+    enemy.lastBombTime = this.time;
+  }
+
+  updateBomberBomb(bomb) {
+    const dx = bomb.targetX - bomb.x;
+    const dy = bomb.targetY - bomb.y;
+    const dist = Math.hypot(dx, dy);
+    const step = bomb.speed * (this.deltaTime / FRAME_MS);
+
+    if (dist <= step || dist === 0) {
+      const impactX = dist === 0 ? bomb.x : bomb.targetX;
+      const impactY = dist === 0 ? bomb.y : bomb.targetY;
+      this.flashEffects.push({
+        x: impactX,
+        y: impactY,
+        startTime: this.time,
+        duration: 650,
+        radius: bomb.radius,
+        color: bomb.color,
+        wave: true
+      });
+
+      this.towers = this.towers.filter((tower) => {
+        const towerDist = Math.hypot(tower.x - impactX, tower.y - impactY);
+        if (towerDist <= bomb.radius) {
+          const towerType = tower.id.toLowerCase();
+          if (this.towerCounts[towerType] > 0) {
+            this.towerCounts[towerType] -= 1;
+          }
+          this.removeTowerFromOrder(tower);
+          this.displayPoof(tower.x, tower.y);
+          return false;
+        }
+        return true;
+      });
+
+      this.displayPoof(impactX, impactY);
+      return false;
+    }
+
+    const stepDist = Math.min(step, dist);
+    bomb.x += (dx / dist) * stepDist;
+    bomb.y += (dy / dist) * stepDist;
     return true;
   }
 
@@ -910,6 +999,17 @@ export class GameState {
       ctx.shadowBlur = 0;
     });
 
+    this.bomberBombs.forEach((bomb) => {
+      ctx.beginPath();
+      ctx.arc(bomb.x, bomb.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#f1c40f';
+      ctx.fill();
+      ctx.shadowColor = '#f39c12';
+      ctx.shadowBlur = 8;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+
     if (this.selectedTower) {
       const mouseX = Math.floor(this.mouseX / CONFIG.GRID_SIZE) * CONFIG.GRID_SIZE + CONFIG.GRID_SIZE / 2;
       const mouseY = Math.floor(this.mouseY / CONFIG.GRID_SIZE) * CONFIG.GRID_SIZE + CONFIG.GRID_SIZE / 2;
@@ -936,6 +1036,15 @@ export class GameState {
       const progress = elapsed / flash.duration;
       const alpha = 1 - progress;
       const radius = flash.radius * (1 + progress);
+      if (flash.wave) {
+        this.ctx.save();
+        this.ctx.beginPath();
+        this.ctx.arc(flash.x, flash.y, radius, 0, Math.PI * 2);
+        this.ctx.strokeStyle = `rgba(${flash.color || '255, 210, 90'}, ${alpha * 0.9})`;
+        this.ctx.lineWidth = 3;
+        this.ctx.stroke();
+        this.ctx.restore();
+      }
       this.ctx.beginPath();
       this.ctx.arc(flash.x, flash.y, radius, 0, Math.PI * 2);
       this.ctx.fillStyle = `rgba(${flash.color || '255, 0, 0'}, ${alpha * 0.5})`;
@@ -1087,7 +1196,8 @@ export class GameState {
 
   getNextTowerLevel(towerKey) {
     const count = this.towerPlacedCounts[towerKey] || 0;
-    return 1 + Math.floor(count / TOWER_SCALING.towersPerLevel);
+    const placementNumber = count + 1;
+    return 1 + Math.floor((placementNumber - 1) / TOWER_SCALING.towersPerLevel);
   }
 
   getTowerPowerMultiplier(level) {

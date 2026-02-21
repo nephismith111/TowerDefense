@@ -42,6 +42,7 @@ export const TEXTURES = {
         STUNNER: 'linear-gradient(135deg, #8e2de2 0%, #4a00e0 100%)',
         SPLITTER: 'linear-gradient(120deg, #56ab2f 0%, #a8e063 100%)',
         DESTROYER: 'linear-gradient(135deg, #c0392b 0%, #8e0e00 100%)',
+        SKY_BOMBER: 'linear-gradient(135deg, #7f8c8d 0%, #2c3e50 100%)',
         BOMBER: 'linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%)'
     }
 };

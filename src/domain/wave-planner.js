@@ -1,6 +1,7 @@
 import { WAVE_SETTINGS, ENEMY_SCALING, BOSS_SETTINGS, WAVE_MIX_WEIGHTS } from '../balance.js';
 
 const normalizeWave = (wave) => Math.max(1, Math.floor(Number(wave) || 1));
+const SKY_BOMBER_TYPE = 'SKY_BOMBER';
 
 export const getWaveCount = (wave) => {
   const normalized = normalizeWave(wave);
@@ -32,6 +33,12 @@ export const getWaveWeights = (wave) => {
   return { ...WAVE_MIX_WEIGHTS[selectedKey] };
 };
 
+export const getSkyBomberCap = (wave) => {
+  const normalized = normalizeWave(wave);
+  if (normalized < 3) return 0;
+  return 1 + Math.floor((normalized - 3) / 2);
+};
+
 const weightedPick = (weights, rng) => {
   const entries = Object.entries(weights);
   const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
@@ -61,11 +68,27 @@ export const buildWaveQueue = (wave, rng = Math.random) => {
   const totalCount = getWaveCount(wave);
   const bossCount = Math.min(getBossCount(wave), totalCount);
   const baseCount = totalCount - bossCount;
-  const weights = getWaveWeights(wave);
+  const normalizedWave = normalizeWave(wave);
+  const weights = getWaveWeights(normalizedWave);
   const queue = [];
 
   for (let i = 0; i < baseCount; i += 1) {
     queue.push(weightedPick(weights, rng));
+  }
+
+  const skyBomberCap = getSkyBomberCap(normalizedWave);
+  const hasSkyBomberWeight = Number(weights[SKY_BOMBER_TYPE] || 0) > 0;
+  if (hasSkyBomberWeight) {
+    let skyBomberCount = queue.filter((type) => type === SKY_BOMBER_TYPE).length;
+    if (skyBomberCount > skyBomberCap) {
+      const replacementWeights = { ...weights };
+      delete replacementWeights[SKY_BOMBER_TYPE];
+      for (let i = 0; i < queue.length && skyBomberCount > skyBomberCap; i += 1) {
+        if (queue[i] !== SKY_BOMBER_TYPE) continue;
+        queue[i] = weightedPick(replacementWeights, rng) || 'STANDARD';
+        skyBomberCount -= 1;
+      }
+    }
   }
 
   if (bossCount > 0) {

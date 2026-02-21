@@ -3,6 +3,7 @@ import {
   buildWaveQueue,
   getBossCount,
   getEnemyScaling,
+  getSkyBomberCap,
   getWaveCount,
   getWaveWeights
 } from '../../src/domain/wave-planner.js';
@@ -41,6 +42,7 @@ describe('wave planner', () => {
     const wave1 = getWaveWeights(1);
     expect(wave1.STANDARD).toBeDefined();
     expect(wave1.FAST).toBeUndefined();
+    expect(wave1.SKY_BOMBER).toBeUndefined();
 
     const wave3 = getWaveWeights(3);
     expect(wave3.FAST).toBeDefined();
@@ -48,6 +50,16 @@ describe('wave planner', () => {
     const wave20 = getWaveWeights(20);
     const wave12 = getWaveWeights(12);
     expect(wave20).toEqual(wave12);
+  });
+
+  it('caps sky bomber appearances from wave 3 and grows every two waves', () => {
+    expect(getSkyBomberCap(1)).toBe(0);
+    expect(getSkyBomberCap(2)).toBe(0);
+    expect(getSkyBomberCap(3)).toBe(1);
+    expect(getSkyBomberCap(4)).toBe(1);
+    expect(getSkyBomberCap(5)).toBe(2);
+    expect(getSkyBomberCap(6)).toBe(2);
+    expect(getSkyBomberCap(7)).toBe(3);
   });
 
   it('computes boss counts from the start wave', () => {
@@ -77,5 +89,17 @@ describe('wave planner', () => {
       expect(index).toBeGreaterThanOrEqual(segmentStart);
       expect(index).toBeLessThanOrEqual(segmentEnd);
     });
+  });
+
+  it('enforces sky bomber per-wave cap in generated queues', () => {
+    const rng = createRng(77);
+    const wave2Queue = buildWaveQueue(2, rng);
+    expect(wave2Queue.filter((type) => type === 'SKY_BOMBER')).toHaveLength(0);
+
+    const wave3Queue = buildWaveQueue(3, createRng(78));
+    expect(wave3Queue.filter((type) => type === 'SKY_BOMBER').length).toBeLessThanOrEqual(1);
+
+    const wave5Queue = buildWaveQueue(5, createRng(79));
+    expect(wave5Queue.filter((type) => type === 'SKY_BOMBER').length).toBeLessThanOrEqual(2);
   });
 });

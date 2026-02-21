@@ -39,6 +39,8 @@ export class Enemy {
 
     this.pattern = null;
     this.lastStunTick = -Infinity;
+    this.lastBombTime = -Infinity;
+    this.heading = 0;
 
     Logger.debug(`Spawned ${this.description} enemy`);
   }
@@ -100,6 +102,31 @@ export class Enemy {
           }
         });
         this.lastStunTick = context.time;
+      }
+    }
+
+    if (this.movement === 'seek_tower') {
+      const towers = context.towers || [];
+      if (towers.length > 0) {
+        let nearest = towers[0];
+        let nearestDist = Math.hypot(nearest.x - this.x, nearest.y - this.y);
+        for (let i = 1; i < towers.length; i += 1) {
+          const tower = towers[i];
+          const dist = Math.hypot(tower.x - this.x, tower.y - this.y);
+          if (dist < nearestDist) {
+            nearest = tower;
+            nearestDist = dist;
+          }
+        }
+        if (nearestDist > 0) {
+          const dx = nearest.x - this.x;
+          const dy = nearest.y - this.y;
+          this.heading = Math.atan2(dy, dx);
+          const step = Math.min(nearestDist, this.currentSpeed);
+          this.x += (dx / nearestDist) * step;
+          this.y += (dy / nearestDist) * step;
+        }
+        return false;
       }
     }
 
@@ -177,6 +204,22 @@ export class Enemy {
       gradient.addColorStop(1, 'rgba(0, 255, 120, 0)');
       ctx.fillStyle = gradient;
       ctx.fill();
+      ctx.restore();
+    }
+
+    if (this.special === 'bombard') {
+      const angle = Number.isFinite(this.heading) ? this.heading : 0;
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = 'rgba(236, 240, 241, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-this.size - 4, 0);
+      ctx.lineTo(-this.size - 16, -7);
+      ctx.moveTo(this.size + 4, 0);
+      ctx.lineTo(this.size + 16, -7);
+      ctx.stroke();
       ctx.restore();
     }
   }
